@@ -66,8 +66,23 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      - run: npm run build:vinext # version Cloudflare
       - name: Audit des dépendances
         run: npm audit --audit-level=high
+
+  image:
+    # Image de production (Render) : elle se construit, le mailleur et le rendu PDF se chargent.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t matprocess .
+      - run: docker run --rm matprocess python -c "import gmsh, weasyprint, engine_fem.study; gmsh.initialize(); weasyprint.HTML(string='<p>ok').write_pdf()"
+      - name: L'API répond
+        run: |
+          docker run -d --name api -p 8000:8000 -e DATABASE_URL=postgresql+psycopg://x@127.0.0.1/x matprocess
+          for i in $(seq 30); do curl -sf http://127.0.0.1:8000/api/health && exit 0; sleep 1; done
+          docker logs api
+          exit 1
 
   e2e:
     # Parcours complet dans un vrai navigateur, avec contrôle axe-core (docs/03, critère 6).

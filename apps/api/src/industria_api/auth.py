@@ -4,7 +4,7 @@ import uuid
 from datetime import timedelta
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field, StringConstraints
 from sqlalchemy import delete, select, text, update
 
@@ -257,13 +257,17 @@ def logout(auth: CurrentAuth, response: Response) -> None:
 
 
 @router.post("/auth/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
-def password_reset_request(body: ResetRequestIn, request: Request, db: DB) -> dict[str, str]:
+def password_reset_request(
+    body: ResetRequestIn, request: Request, db: DB, background: BackgroundTasks
+) -> dict[str, str]:
     settings = get_settings()
     user = db.scalar(select(User).where(User.email == body.email))
     if user is not None:
         token = _issue_token(db, user, "reset_password", settings.reset_password_minutes)
         link = f"{settings.app_base_url}/nouveau-mot-de-passe?token={token}"
-        get_mailer().send(
+        # Après la réponse : la durée de l'envoi révélerait que le compte existe.
+        background.add_task(
+            get_mailer().send,
             Email(
                 user.email,
                 tr("Réinitialisation du mot de passe"),
@@ -271,7 +275,7 @@ def password_reset_request(body: ResetRequestIn, request: Request, db: DB) -> di
                     f"Lien valable {settings.reset_password_minutes} minutes : {link}\n"
                     "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message."
                 ),
-            )
+            ),
         )
         audit.record(db, "auth.password_reset_requested", actor=user.id, ip=client_ip(request))
     return ACCEPTED

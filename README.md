@@ -40,6 +40,10 @@ npm --prefix apps/web run dev
 
 Ouvrir http://localhost:3000. En développement, les e-mails (vérification, réinitialisation, invitations) s'affichent dans la console de l'API.
 
+## Mettre en ligne
+
+Supabase, Render et Cloudflare : [docs/deploiement.md](docs/deploiement.md).
+
 ## Crédits de calcul
 
 Chaque organisation reçoit 5 crédits (1 crédit = 1 heure de processeur, voir [ADR 0005](docs/adr/0005-credits-et-dossier.md)). Pour en ajouter, avec le rôle propriétaire de la base (`DATABASE_ADMIN_URL`) :

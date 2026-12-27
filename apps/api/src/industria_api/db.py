@@ -13,7 +13,8 @@ from industria_api.config import get_settings
 
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    # 10 connexions au plus : le pooler de Supabase en accepte 15 par rôle, worker compris.
+    return create_engine(get_settings().database_url, pool_pre_ping=True, max_overflow=5)
 
 
 def open_session() -> Session:

@@ -1,6 +1,7 @@
 """Authentification par session et contrôle des permissions, vérifiés à chaque requête."""
 
 import ipaddress
+import secrets
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -28,9 +29,13 @@ def now() -> datetime:
 
 
 def client_ip(request: Request) -> str | None:
-    # shortcut: adresse de la connexion directe ; derrière un proxy, lire l'en-tête de confiance
-    # (X-Forwarded-For réécrit par le proxy) au déploiement.
     host = request.client.host if request.client else None
+    # En production, la connexion directe est celle du proxy, la même pour tous : le site transmet
+    # l'adresse du visiteur, crue seulement avec le secret partagé (sinon falsifiable).
+    secret = get_settings().proxy_secret
+    given = request.headers.get("x-proxy-secret", "")
+    if secret and secrets.compare_digest(given.encode(), secret.encode()):
+        host = request.headers.get("x-client-ip")
     try:
         return str(ipaddress.ip_address(host)) if host else None
     except ValueError:

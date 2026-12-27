@@ -19,6 +19,14 @@ class Settings(BaseSettings):
     invitation_days: int = 7
     app_base_url: str = "http://localhost:3000"  # pour les liens envoyés par e-mail
     mail_outbox: str | None = None  # dossier où déposer les e-mails : tests e2e, jamais en prod
+    # E-mails réels (SMTP avec STARTTLS). Sans serveur, ils sont seulement écrits dans le journal.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    mail_from: str = ""
+    # Secret partagé avec le site : prouve que l'en-tête X-Client-IP vient de lui (deps.client_ip).
+    proxy_secret: str | None = None
     login_max_failures: int = 5  # par compte et par IP, sur la fenêtre ci-dessous
     login_window_minutes: int = 15
     run_timeout_s: float = 60.0  # délai dur par run (docs/03 §5)
