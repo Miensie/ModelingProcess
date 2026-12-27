@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 // Dossier où l'API dépose les e-mails (MAIL_OUTBOX), relatif à apps/web.
 const OUTBOX =
-  process.env.E2E_OUTBOX ?? join(__dirname, "..", "..", "..", ".outbox");
+  process.env.E2E_OUTBOX ?? join(import.meta.dirname, "..", "..", "..", ".outbox");
 const PASSWORD = "parcours-e2e-phrase-longue";
 
 /** 0 violation « serious » ou « critical » (critère d'acceptation, docs/03). */

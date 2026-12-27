@@ -8,30 +8,43 @@
     "start": "next start",
     "lint": "eslint && node scripts/check-i18n.mjs",
     "typecheck": "next typegen && tsc --noEmit",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "vite build",
+    "start:vinext": "vite preview",
+    "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
+    "@vinext/cloudflare": "^1.5.1",
     "echarts": "^6.1.0",
     "katex": "^0.19.1",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-server-dom-webpack": "^19.3.1",
     "server-only": "^0.0.1",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "vinext": "^1.4.9"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@playwright/test": "^1.66.1",
-    "@tailwindcss/turbopack": "4.3.3",
+    "@tailwindcss/postcss": "4.3.3",
     "@types/katex": "^0.16.8",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "cf": "^1.4.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
-  }
+    "typescript": "^5",
+    "vite": "^8.4.6"
+  },
+  "type": "module"
 }

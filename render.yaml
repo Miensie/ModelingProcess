@@ -1,0 +1,45 @@
+# API et calculs sur Render (Francfort). Marche à suivre : docs/deploiement.md
+services:
+  - type: web
+    name: matprocess-api
+    runtime: docker
+    region: frankfurt
+    plan: 0.5c-512mb # 7 $/mois
+    # Déploiement manuel : les migrations de la base passent avant le nouveau code.
+    autoDeployTrigger: "off"
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: PROXY_SECRET
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+
+  - type: worker
+    name: matprocess-worker
+    runtime: docker
+    region: frankfurt
+    plan: 1c-2g # 25 $/mois
+    autoDeployTrigger: "off"
+    # Un processus par file : un calcul long ne bloque pas les courts. Si l'un s'arrête, le
+    # conteneur s'arrête et Render le relance.
+    dockerCommand: bash -c "python -m industria_api.worker --queues fast & python -m industria_api.worker --queues heavy & wait -n; exit 1"
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      # 2 Go pour les deux files : moins que les 4 Go par défaut, à relever avec l'offre.
+      - key: RUN_MEMORY_HEAVY_MB
+        value: "1536"
