@@ -37,7 +37,8 @@ def test_run_reserves_its_limit_then_pays_what_it_used(register: Register) -> No
     worker.process_one()
     run = client.get(f"/api/runs/{queued['id']}").json()
     assert run["status"] == "succeeded", run["error"]
-    assert 0 < run["credits"] <= limit
+    # Sous 2 ms de calcul (machine rapide), le coût s'arrondit à 0 : colonne à 6 décimales.
+    assert run["cpu_seconds"] > 0 and run["credits"] <= limit
     assert run["credits"] == pytest.approx(run["cpu_seconds"] / 3600, abs=1e-6)
     assert credits(client)["balance"] == pytest.approx(5 - run["credits"])
 
