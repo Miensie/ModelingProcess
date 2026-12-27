@@ -124,7 +124,15 @@ export type RunSummary = {
 
 export type StudyRun = RunSummary & { scenario_name: string };
 
+export type Credits = {
+  granted: number;
+  used: number;
+  balance: number;
+  reserve: { fast: number; heavy: number }; // plafond réservé au lancement
+};
+
 export type RunDetail = RunSummary & {
+  credits: number; // réservés tant que le run n'est pas terminé, puis consommés
   study_id: string;
   study_name: string;
   scenario_name: string;

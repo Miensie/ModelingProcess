@@ -394,10 +394,13 @@ class Assessment:
     reasons: tuple[str, ...]
 
 
-def _sourced(obj: object, path: str) -> list[tuple[str, Quantity | Law]]:
-    """Toutes les valeurs sourcées d'un objet de la spécification, avec leur chemin."""
-    if isinstance(obj, Quantity | Law):
+def sourced(obj: object, path: str = "") -> list[tuple[str, Quantity | Law]]:
+    """Toutes les valeurs sourcées d'un objet de la spécification, avec leur chemin. Une loi est
+    suivie de ses paramètres, qui ont chacun leur source."""
+    if isinstance(obj, Quantity):
         return [(path, obj)]
+    if isinstance(obj, Law):
+        return [(path, obj), *sourced(obj.parameters, f"{path}.parameters")]
     items: Iterable[tuple[str, object]]
     if isinstance(obj, BaseModel):
         items = ((n, getattr(obj, n)) for n in type(obj).model_fields)
@@ -407,15 +410,13 @@ def _sourced(obj: object, path: str) -> list[tuple[str, Quantity | Law]]:
         items = ((str(i), v) for i, v in enumerate(obj))
     else:
         return []
-    return [x for n, v in items for x in _sourced(v, f"{path}.{n}" if path else n)]
+    return [x for n, v in items for x in sourced(v, f"{path}.{n}" if path else n)]
 
 
 def illustrative(spec: BaseModel) -> list[str]:
     """Chemins des valeurs illustratives d'une spécification (ModelSpec, étude éléments finis…)."""
     return [
-        f"{n} : valeur illustrative"
-        for n, q in _sourced(spec, "")
-        if q.source is Source.ILLUSTRATIVE
+        f"{n} : valeur illustrative" for n, q in sourced(spec) if q.source is Source.ILLUSTRATIVE
     ]
 
 

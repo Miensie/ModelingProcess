@@ -595,6 +595,7 @@ def _start_run(t: Turn, a: _Scenario) -> Any:
         "study": studies.get_study(version.study_id, t.ctx).name,
         "version": version.number,
         "scenario": scenario.name,
+        "credits_max": studies.reservation("heavy" if version.model_id == "spec:fem" else "fast"),
     }
 
 

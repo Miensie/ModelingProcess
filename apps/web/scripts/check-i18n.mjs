@@ -2,14 +2,15 @@
 // traduction dans src/lib/i18n/en.ts, et aucune traduction n'est orpheline.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const root = new URL("../src/", import.meta.url).pathname;
+const root = fileURLToPath(new URL("../src/", import.meta.url));
 const files = [];
 (function walk(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
     if (statSync(p).isDirectory()) walk(p);
-    else if (/\.(tsx?|json)$/.test(name) && !p.endsWith("i18n/en.ts")) files.push(p);
+    else if (/\.(tsx?|json)$/.test(name) && p !== join(root, "lib/i18n/en.ts")) files.push(p);
   }
 })(root);
 

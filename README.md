@@ -40,12 +40,20 @@ npm --prefix apps/web run dev
 
 Ouvrir http://localhost:3000. En développement, les e-mails (vérification, réinitialisation, invitations) s'affichent dans la console de l'API.
 
+## Crédits de calcul
+
+Chaque organisation reçoit 5 crédits (1 crédit = 1 heure de processeur, voir [ADR 0005](docs/adr/0005-credits-et-dossier.md)). Pour en ajouter, avec le rôle propriétaire de la base (`DATABASE_ADMIN_URL`) :
+
+```sql
+SELECT grant_credits('identifiant-de-l-organisation', 10, 'motif');
+```
+
 ## Vérifications (identiques à la CI)
 
 Dans WSL :
 
 ```sh
-sh wsl-run.sh uv run ruff check . && sh wsl-run.sh uv run ruff format --check . && sh wsl-run.sh uv run mypy packages/sim-core apps/api && sh wsl-run.sh uv run pytest
+sh wsl-run.sh uv run ruff check . && sh wsl-run.sh uv run ruff format --check . && sh wsl-run.sh uv run mypy packages/sim-core packages/engine-fem apps/api && sh wsl-run.sh uv run pytest
 ```
 
 Sous Windows :

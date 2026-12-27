@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { CreditsNote } from "@/components/Credits";
 import { ModelSheet } from "@/components/ModelSheet";
 import { SpecEditor } from "@/components/SpecEditor";
 import {
@@ -309,6 +310,7 @@ function ScenarioForm({
             <span aria-hidden="true">▶</span> {t("Créer et simuler")}
           </Button>
         </div>
+        <CreditsNote queue="fast" />
       </form>
     </Panel>
   );
@@ -464,6 +466,7 @@ function AdvancedStudy({
           </p>
         )}
       </div>
+      <CreditsNote queue={study.model_id === "spec:fem" ? "heavy" : "fast"} />
     </div>
   );
 }
