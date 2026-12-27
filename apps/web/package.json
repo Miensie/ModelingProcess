@@ -42,7 +42,7 @@
     "cf": "^1.4.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
-    "tailwindcss": "4.3.3",
+    "tailwindcss": "4.3.5",
     "typescript": "^5",
     "vite": "^8.4.6"
   },
