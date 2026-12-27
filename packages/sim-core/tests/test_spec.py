@@ -103,5 +103,25 @@ def test_confidence_is_exploratory_until_every_value_is_sourced() -> None:
     assert assess(validated).level is Confidence.UNVERIFIED
 
 
+def test_an_illustrative_value_inside_a_law_keeps_the_run_exploratory() -> None:
+    def spec(source: str) -> ModelSpec:
+        user = {"source": "user"}
+        k = {"value": 0.01, "unit": "1/s", "source": source}
+        rate = {"expression": "k * A", "unit": "mol/m**3/s", "parameters": {"k": k}, **user}
+        model = {
+            "kind": "kinetics",
+            "unit": "mol/m**3",
+            "temperature": {"value": 25, "unit": "degC", **user},
+            "species": {"A": {"value": 1, "unit": "mol/m**3", **user}},
+            "reactions": [{"equation": "A ->", "rate": rate}],
+        }
+        return ModelSpec.model_validate({"model": model})
+
+    assert assess(spec("user")).level is Confidence.UNVERIFIED
+    assert assess(spec("illustrative")).reasons == (
+        "model.reactions.0.rate.parameters.k : valeur illustrative",
+    )
+
+
 def _q(value: float, unit: str) -> Quantity:
     return Quantity(value=value, unit=unit, source=Source.USER)

@@ -38,6 +38,10 @@ log = logging.getLogger("industria.worker")
 
 QUEUES = ("fast", "heavy")
 
+# Hérité par les processus de calcul, qui importent NumPy avant _isolate : les threads d'OpenBLAS
+# feraient refuser l'isolement réseau par le noyau (EINVAL). Un calcul = un cœur, comme facturé.
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+
 
 def _isolate(memory_mb: int, files_mb: int = 0) -> str:
     """Bac à sable du processus de calcul. Rend l'isolement réseau obtenu : "network_off" ou
@@ -151,6 +155,11 @@ def _fem_payload(spec: FemStudy, obtained: str) -> dict[str, Any]:
     }
 
 
+def _cpu_seconds() -> float:
+    """Temps CPU de ce processus et de ses enfants terminés (le mailleur Gmsh)."""
+    return time.process_time() + sum(os.times()[2:4])  # enfants : résolution de 10 ms
+
+
 def _compute(
     inputs: dict[str, Any], model_id: str, memory_mb: int, isolation: str, out: Connection
 ) -> None:
@@ -160,7 +169,7 @@ def _compute(
     if obtained == "none" and isolation == "required":
         out.send(("error", "Calcul refusé : l'isolement réseau du calcul est indisponible.", 0.0))
         return
-    start = time.process_time()
+    start = _cpu_seconds()
     try:
         if fem:
             payload = _fem_payload(FemStudy.model_validate(inputs["spec"]), obtained)
@@ -178,7 +187,7 @@ def _compute(
                 ),
                 obtained,
             )
-        out.send(("done", payload, time.process_time() - start))
+        out.send(("done", payload, _cpu_seconds() - start))
     except MemoryError:
         out.send(("error", "Mémoire maximale dépassée pendant le calcul.", 0.0))
     except (ParameterError, FemError, MeshError) as e:  # problème de l'étude : message utile
@@ -217,12 +226,14 @@ def _execute(run: SimulationRun) -> None:
         child.kill()
     child.join(5)
     run.finished_at = now()
+    # Un échec n'est pas facturé ; un dépassement de délai consomme toute sa réservation.
+    reserved, run.credits = run.credits, 0.0
     if crashed:
         run.status = "failed"
         run.error = "Le processus de calcul s'est arrêté sans rendre de résultat."
         return
     if outcome is None:
-        run.status = "timeout"
+        run.status, run.credits = "timeout", reserved
         run.error = (
             f"Calcul interrompu après {timeout:g} s (délai maximal). "
             "Réduisez l'horizon ou le nombre de points, ou essayez la méthode BDF."
@@ -239,6 +250,7 @@ def _execute(run: SimulationRun) -> None:
     run.warnings = payload["warnings"]
     if payload["status"] == "converged":
         run.status, run.result = "succeeded", payload["result"]
+        run.credits = min(reserved, cpu / 3600)
     else:
         run.status, run.error = "failed", payload["message"]
 

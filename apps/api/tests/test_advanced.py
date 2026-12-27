@@ -102,7 +102,8 @@ def test_kinetics_study_runs_with_scenario_values(register: Register) -> None:
     assert detail["model"] is None and detail["versions"][0]["spec"] is not None
     csv = client.get(f"/api/runs/{result['id']}/export.csv").text
     assert csv.startswith("t [s],A [mol/m**3]")
-    assert client.get(f"/api/runs/{result['id']}/report.pdf").status_code == 409
+    pdf = client.get(f"/api/runs/{result['id']}/report.pdf")
+    assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
 
 
 def pytest_approx(x: float) -> Any:

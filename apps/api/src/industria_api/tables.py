@@ -4,7 +4,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, func
 from sqlalchemy.dialects.postgresql import CITEXT, INET, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -56,6 +56,10 @@ class Organization(Base):
     __tablename__ = "organizations"
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=new_id)
     name: Mapped[str] = mapped_column(String(200))
+    # Lecture seule pour l'application (migration 0008) : attribution par grant_credits().
+    credits_granted: Mapped[float] = mapped_column(
+        Numeric(14, 6, asdecimal=False), server_default="5"
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -184,6 +188,8 @@ class SimulationRun(Base):
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     error: Mapped[str | None] = mapped_column(Text)
     cpu_seconds: Mapped[float | None] = mapped_column()
+    # Réservation tant que le run n'est pas terminé, puis consommation (1 crédit = 1 vCPU-heure).
+    credits: Mapped[float] = mapped_column(Numeric(14, 6, asdecimal=False), default=0)
     requested_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     queued_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)

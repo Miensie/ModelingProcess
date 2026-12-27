@@ -2,6 +2,8 @@
 
 import multiprocessing as mp
 import re
+import subprocess
+import sys
 import zlib
 from typing import Any
 
@@ -196,7 +198,12 @@ def test_isolation_obtained_is_recorded_in_the_run(register: Register) -> None:
     client = register("eng@a.example")
     t = study(client)
     run = run_to_completion(client, scenario(client, t["latest_version"]["id"])["id"])
-    assert run["solver_report"]["isolation"] in ("network_off", "none")
+    # Attendu : ce que le noyau accorde à un processus Python nu. Sans cette comparaison, un
+    # réglage du worker qui empêche l'isolement (threads de NumPy) passait inaperçu.
+    probe = "import os; os.unshare(os.CLONE_NEWUSER | os.CLONE_NEWNET)"
+    allowed = subprocess.run([sys.executable, "-c", probe], stderr=subprocess.DEVNULL)  # noqa: S603
+    expected = "none" if allowed.returncode else "network_off"
+    assert run["solver_report"]["isolation"] == expected
 
 
 def test_workers_only_claim_their_queues(register: Register, admin_engine: Engine) -> None:
@@ -322,16 +329,31 @@ def test_pdf_report_is_tagged_and_escaped(register: Register) -> None:
     )
     run.queued_at = __import__("datetime").datetime.now()
     html = build_html(
-        run, LIBRARY["heated-tank"], study="T", scenario=s["name"], org="O", confidence="<b>"
+        run,
+        LIBRARY["heated-tank"],
+        study="T",
+        scenario=s["name"],
+        org="O",
+        confidence="<b>",
+        reasons=["raison"],
     )
     assert "<script>" not in html and "&lt;script&gt;" in html and "&lt;b&gt;" in html
     assert "domaine validé" in html and 'alt="Courbe de' in html
+    # Source de chaque valeur : saisie dans le scénario (T_in), sinon illustrative.
+    assert html.count("<td>Saisie</td>") == 1 and "<td>Illustrative</td>" in html
+    assert "<li>raison</li>" in html
     from industria_api.i18n import LOCALE
 
     token = LOCALE.set("en")
     try:
         english = build_html(
-            run, LIBRARY["heated-tank"], study="T", scenario="S", org="O", confidence="C"
+            run,
+            LIBRARY["heated-tank"],
+            study="T",
+            scenario="S",
+            org="O",
+            confidence="C",
+            reasons=[],
         )
     finally:
         LOCALE.reset(token)

@@ -166,6 +166,7 @@ class RunDetail(RunSummary):
     warnings: list[dict[str, str]]
     result: dict[str, Any] | None
     cpu_seconds: float | None
+    credits: float  # réservés tant que le run n'est pas terminé, puis consommés
     confidence: ConfidenceOut
     model: ModelCard | None
 
@@ -646,6 +647,38 @@ def list_scenarios(study_id: uuid.UUID, ctx: Viewer) -> list[ScenarioOut]:
     return [_scenario_out(s) for s in rows]
 
 
+# --- Crédits de calcul (1 crédit = 1 vCPU-heure) ----------------------------------------------
+
+
+class CreditsOut(BaseModel):
+    granted: float
+    used: float  # runs terminés, et réservations des runs en file ou en cours
+    balance: float
+    reserve: dict[str, float]  # maximum débité par run, selon sa file de calcul
+
+
+def reservation(queue: str) -> float:
+    """Plafond d'un run : son délai maximal sur un cœur. Il ne peut pas consommer davantage."""
+    s = get_settings()
+    return (s.run_timeout_heavy_s if queue == "heavy" else s.run_timeout_s) / 3600
+
+
+@router.get("/credits")
+def get_credits(ctx: Viewer) -> CreditsOut:
+    granted = ctx.db.get_one(Organization, ctx.org_id).credits_granted
+    used = ctx.db.scalar(
+        select(func.coalesce(func.sum(SimulationRun.credits), 0.0)).where(
+            SimulationRun.organization_id == ctx.org_id
+        )
+    )
+    return CreditsOut(
+        granted=granted,
+        used=float(used or 0),
+        balance=granted - float(used or 0),
+        reserve={q: reservation(q) for q in ("fast", "heavy")},
+    )
+
+
 # --- Runs ------------------------------------------------------------------------------------
 
 
@@ -760,6 +793,13 @@ def start_run(scenario_id: uuid.UUID, ctx: Runner) -> RunSummary:
 
 
 def _queued(ctx: OrgContext, run: SimulationRun) -> RunSummary:
+    # Sous le verrou pris par start_run : deux lancements simultanés ne réservent pas le même solde.
+    run.credits = reservation(run.queue or "fast")
+    if get_credits(ctx).balance < run.credits:
+        raise HTTPException(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            "Crédits de calcul insuffisants pour lancer ce run.",
+        )
     ctx.db.add(run)
     ctx.db.flush()
     audit.record(
@@ -825,6 +865,7 @@ def get_run(run_id: uuid.UUID, ctx: Viewer) -> RunDetail:
         warnings=[{**w, "message": tr(w["message"])} for w in r.warnings or []],
         result=r.result,
         cpu_seconds=r.cpu_seconds,
+        credits=r.credits,
         confidence=confidence.model_copy(
             update={"label": tr(confidence.label), "reasons": [tr(x) for x in confidence.reasons]}
         ),
@@ -872,20 +913,21 @@ def export_run_report(run_id: uuid.UUID, ctx: Viewer) -> Response:
     r = _run(ctx, run_id)
     if r.status != "succeeded" or r.result is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Ce run n'a pas de résultat à exporter.")
-    if _advanced(r.model_id):
-        # shortcut: rapport PDF des études avancées non fait ; prévu avec le dossier (1.11).
-        raise HTTPException(status.HTTP_409_CONFLICT, "Rapport PDF pas encore disponible ici.")
     scenario = _scenario(ctx, r.scenario_id)
     study = ctx.db.get_one(Study, _version(ctx, scenario.study_version_id).study_id)
     org = ctx.db.get_one(Organization, ctx.org_id)
-    html = report.build_html(
-        r,
-        get_model(r.model_id, r.model_version),
-        study=study.name,
-        scenario=scenario.name,
-        org=org.name,
-        confidence=_confidence(r).label,
-    )
+    confidence = _confidence(r)
+    names: report.Names = {
+        "study": study.name,
+        "scenario": scenario.name,
+        "org": org.name,
+        "confidence": confidence.label,
+        "reasons": confidence.reasons,
+    }
+    if _advanced(r.model_id):
+        html = report.build_spec_html(r, _parse_spec(r.inputs["spec"]), **names)
+    else:
+        html = report.build_html(r, get_model(r.model_id, r.model_version), **names)
     audit.record(
         ctx.db,
         "run.report_exported",

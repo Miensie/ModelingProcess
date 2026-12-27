@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { Fragment, useEffect, useId, useState } from "react";
+import { RunCost } from "@/components/Credits";
 import { ModelSheet } from "@/components/ModelSheet";
 import { RunChart } from "@/components/RunChart";
 import { Tabs } from "@/components/Tabs";
@@ -215,6 +216,7 @@ function StatusBanner({ run }: { run: LibraryRun }) {
           {run.cpu_seconds !== null && ` · ${fmt(run.cpu_seconds)} s CPU`}
         </span>
       )}
+      <RunCost run={run} />
       {run.error && <span className="text-danger">{run.error}</span>}
       {(run.status === "queued" || run.status === "running") && (
         <span className="text-text-muted">{t("Mise à jour automatique…")}</span>
@@ -497,6 +499,7 @@ function AdvancedRun({ run }: { run: RunDetail }) {
         className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-border-subtle bg-surface p-3"
       >
         <RunStatusBadge status={run.status} />
+        <RunCost run={run} />
         {run.error && <span className="text-danger">{run.error}</span>}
         {(run.status === "queued" || run.status === "running") && (
           <span className="text-text-muted">{t("Mise à jour automatique…")}</span>
@@ -528,10 +531,17 @@ function AdvancedRun({ run }: { run: RunDetail }) {
       {run.result && run.result.time_s && Object.keys(run.result.series).length > 0 && (
         <AdvancedSeries result={run.result} />
       )}
-      {run.result && Object.keys(run.result.series).length > 0 && (
-        <a className="underline" href={`/api/runs/${run.id}/export.csv`}>
-          {t("Télécharger les séries (CSV)")}
-        </a>
+      {run.result && (
+        <p className="flex flex-wrap gap-4">
+          <a className="underline" href={`/api/runs/${run.id}/report.pdf`}>
+            {t("Télécharger le dossier de simulation (PDF)")}
+          </a>
+          {Object.keys(run.result.series).length > 0 && (
+            <a className="underline" href={`/api/runs/${run.id}/export.csv`}>
+              {t("Télécharger les séries (CSV)")}
+            </a>
+          )}
+        </p>
       )}
     </div>
   );

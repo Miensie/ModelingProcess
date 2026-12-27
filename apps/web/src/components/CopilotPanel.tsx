@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { rounded } from "@/components/Credits";
 import { SOURCES } from "@/components/SpecEditor";
 import { Button, ErrorAlert, Field, Loading, inputClass, useSubmit } from "@/components/ui";
 import { api, useResource } from "@/lib/client";
@@ -287,6 +288,10 @@ function Action({ action, onDecided }: { action: CopilotAction; onDecided: () =>
             n: output.version,
             scenario: output.scenario,
           })}
+          {/* absent des lancements proposés avant les crédits */}
+          {action.status === "pending" &&
+            output.credits_max !== undefined &&
+            ` · ${t("au plus {x} crédit", { x: fmt(rounded(Number(output.credits_max))) })}`}
         </p>
       )}
       {action.status === "pending" && (

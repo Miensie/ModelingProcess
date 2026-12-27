@@ -190,6 +190,7 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
   await tree.getByRole("button", { name: "Espèces" }).click();
   await page.getByRole("group", { name: "A" }).getByLabel("Valeur").fill("20");
   await page.getByRole("group", { name: "A" }).getByLabel("Source").selectOption("user");
+  await expect(page.getByText(/Solde : [\d,]+ crédits/).locator("visible=true")).toBeVisible();
   await expectAccessible(page, "éditeur d'étude avancée");
   await page.getByRole("button", { name: "Enregistrer la version 2" }).click();
   await expect(page.getByText(/version 2 du/)).toBeVisible();
@@ -220,6 +221,12 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
   await waitForRun(page);
   await expect(page.getByRole("img", { name: /Champ « Température »/ })).toBeVisible();
   await expect(page.getByText(/^37,5 s$/)).toBeVisible();
+  await expect(page.getByText(/crédit utilisé/).locator("visible=true")).toBeVisible();
+  const [dossier] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Télécharger le dossier de simulation (PDF)" }).click(),
+  ]);
+  expect(readFileSync(await dossier.path()).subarray(0, 4).toString()).toBe("%PDF");
   await expectAccessible(page, "champ éléments finis");
 
   // D1 dans l'interface : seuil passé à 80 °C, temps exact 4,4154 s (série de Fourier, §5.4).

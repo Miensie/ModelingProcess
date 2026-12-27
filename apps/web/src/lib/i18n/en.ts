@@ -314,4 +314,10 @@ export const EN: Record<string, string> = {
   "Confirmer et lancer": "Confirm and start",
   "Annuler le lancement": "Cancel the launch",
   "Voir le run": "View the run",
+  "Solde : {balance} crédits. Ce calcul en réserve {max} au plus ; seul le temps utilisé est décompté (1 crédit = 1 heure de processeur).":
+    "Balance: {balance} credits. This run reserves {max} at most; only the time used is charged (1 credit = 1 processor hour).",
+  "{x} crédit réservé": "{x} credit reserved",
+  "{x} crédit utilisé": "{x} credit used",
+  "au plus {x} crédit": "at most {x} credit",
+  "Télécharger le dossier de simulation (PDF)": "Download the simulation report (PDF)",
 };
