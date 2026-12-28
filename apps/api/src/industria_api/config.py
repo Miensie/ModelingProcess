@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     # Inscriptions et réinitialisations (un e-mail chacune), sur reset_password_minutes.
     mail_max_per_email: int = 3
     mail_max_per_ip: int = 20  # plus large : une entreprise peut partager une adresse
+    invitations_per_day: int = 20  # par utilisateur, toutes organisations confondues
     max_organizations_per_user: int = 3  # chacune reçoit des crédits offerts
     max_body_mb: float = 2.0  # taille d'une requête ; à relever pour de gros fichiers STEP
     run_timeout_s: float = 60.0  # délai dur par run (docs/03 §5)
