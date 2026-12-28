@@ -4,6 +4,8 @@ Toutes les grandeurs internes sont en unités SI ; la conversion pour l'affichag
 frontières (API, interface) avec pint.
 """
 
+import math
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Literal, get_args
@@ -11,6 +13,7 @@ from typing import Literal, get_args
 import numpy as np
 import numpy.typing as npt
 import pint
+from pint.util import string_preprocessor
 
 FloatArray = npt.NDArray[np.float64]
 Rhs = Callable[[float, FloatArray, Mapping[str, float]], FloatArray]
@@ -30,7 +33,31 @@ SteadySolver = Callable[[Mapping[str, float], int], SteadyResult]
 Method = Literal["RK45", "DOP853", "BDF", "Radau", "LSODA"]
 METHODS: tuple[str, ...] = get_args(Method)
 
-UNITS = pint.UnitRegistry()
+# Exposant écrit en clair : 2, -1, 0.5, (1/2) ; jamais une autre puissance à sa suite.
+_NUMBER = r"[+-]?\d+(?:\.\d+)?"
+_POWER = re.compile(
+    rf"\*\*\s*(?:({_NUMBER})|\(\s*({_NUMBER})(?:\s*/\s*\d+)?\s*\))(?![\w.]|\s*\*\*)"
+)
+
+
+def _safe_unit(text: str) -> str:
+    """Refuse les unités dont le calcul n'en finirait pas (« 9**9**9 », « ((h**99)**99)**99 ») :
+    pint les évalue en entiers exacts dès la lecture."""
+    if len(text) <= 200:
+        expression = string_preprocessor(text)  # écrit « ^ », « ² » ou « cubed » avec « ** »
+        powers = [abs(float(a or b)) for a, b in _POWER.findall(expression)]
+        rest = _POWER.sub(" ", expression)
+        numbers = re.findall(r"(?<![\w.])[\d.]+\w*", rest)
+        if (
+            "**" not in rest
+            and math.prod(max(p, 1.0) for p in powers) <= 1000
+            and all(n in ("1", "1.0") for n in numbers)
+        ):
+            return text
+    raise pint.errors.UndefinedUnitError(text[:64])
+
+
+UNITS = pint.UnitRegistry(preprocessors=[_safe_unit])
 
 
 @dataclass(frozen=True)

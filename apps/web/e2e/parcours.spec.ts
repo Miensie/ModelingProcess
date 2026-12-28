@@ -62,6 +62,11 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
   page,
 }, info) => {
   const email = `e2e-${info.project.name}-${Date.now()}@example.com`;
+  // Une page qui charge ce que la politique de sécurité (next.config.ts) interdit.
+  const blocked: string[] = [];
+  page.on("console", (m) => {
+    if (m.text().includes("Content Security Policy")) blocked.push(m.text());
+  });
 
   await page.goto("/inscription");
   await expectAccessible(page, "inscription");
@@ -76,6 +81,7 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
 
   await page.goto(await linkFromOutbox(email, "Confirmez"));
   await expectAccessible(page, "vérification d'e-mail");
+  await page.getByLabel("Mot de passe", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Confirmer mon adresse" }).click();
   await expect(page.getByText("Adresse confirmée")).toBeVisible();
 
@@ -303,4 +309,5 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
   await expectAccessible(page, "projets en anglais");
   await page.getByRole("button", { name: "Français" }).click();
   await expect(page.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+  expect(blocked, "Politique de sécurité du contenu").toEqual([]);
 });

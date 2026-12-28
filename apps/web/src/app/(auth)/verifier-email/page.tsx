@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Button, ErrorAlert, useSubmit } from "@/components/ui";
+import {
+  Button,
+  ErrorAlert,
+  Field,
+  PasswordInput,
+  useSubmit,
+} from "@/components/ui";
 import { api } from "@/lib/client";
 import { useT } from "@/lib/i18n/client";
 
@@ -25,21 +31,37 @@ export default function VerifyEmailPage() {
           </Link>
         </p>
       ) : (
-        <div className="flex flex-col gap-4">
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const password = new FormData(e.currentTarget).get("password");
+            void run(async () => {
+              await api("/auth/verify-email", {
+                method: "POST",
+                body: { token, password },
+              });
+              setDone(true);
+            });
+          }}
+        >
           <ErrorAlert error={error} />
-          {/* Un bouton plutôt qu'un envoi automatique : les antivirus de messagerie ouvrent les liens. */}
-          <Button
-            disabled={pending || !token}
-            onClick={() =>
-              void run(async () => {
-                await api("/auth/verify-email", {
-                  method: "POST",
-                  body: { token },
-                });
-                setDone(true);
-              })
-            }
+          {/* Le mot de passe prouve que l'inscription vient bien du titulaire de l'adresse. */}
+          <Field
+            label={t("Mot de passe")}
+            hint={t("Celui que vous avez choisi à l'inscription.")}
           >
+            {(p) => (
+              <PasswordInput
+                {...p}
+                name="password"
+                autoComplete="current-password"
+                required
+                maxLength={128}
+              />
+            )}
+          </Field>
+          <Button type="submit" disabled={pending || !token}>
             {t("Confirmer mon adresse")}
           </Button>
           {!token && (
@@ -47,7 +69,13 @@ export default function VerifyEmailPage() {
               {t("Le lien est incomplet : ouvrez-le à nouveau depuis l'e-mail.")}
             </p>
           )}
-        </div>
+          <Link
+            className="text-sm text-primary underline"
+            href="/mot-de-passe-oublie"
+          >
+            {t("Mot de passe oublié ?")}
+          </Link>
+        </form>
       )}
     </>
   );

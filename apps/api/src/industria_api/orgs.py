@@ -89,6 +89,13 @@ class AuditEventOut(BaseModel):
 
 @router.post("/organizations", status_code=status.HTTP_201_CREATED)
 def create_organization(body: OrganizationIn, auth: CurrentAuth) -> OrganizationOut:
+    limit = get_settings().max_organizations_per_user
+    auth.db.refresh(auth.user, with_for_update=True)  # deux créations simultanées : à la suite
+    created = auth.db.scalar(text("SELECT organizations_created(:u)"), {"u": auth.user.id}) or 0
+    if created >= limit:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"Limite atteinte : {limit} organisations créées par compte."
+        )
     org = Organization(id=new_id(), name=body.name)
     set_tenant(auth.db, user_id=auth.user.id, org_id=org.id)
     auth.db.add(org)

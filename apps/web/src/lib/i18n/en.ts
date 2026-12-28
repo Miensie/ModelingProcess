@@ -31,6 +31,8 @@ export const EN: Record<string, string> = {
   "Ce projet n'a pas encore d'étude. Créez-en une à partir de la bibliothèque.": "This project has no study yet. Create one from the library.",
   "Ce qui change entre A et B": "What changes between A and B",
   "Ce qui change et pourquoi : il apparaîtra dans l'historique.": "What changes and why: it will appear in the history.",
+  "Celui que vous avez choisi à l'inscription.":
+    "The one you chose when you signed up.",
   "Certains champs sont invalides.": "Some fields are invalid.",
   "Ces deux runs ne sont pas comparables : ils doivent avoir réussi et utiliser le même modèle.": "These two runs cannot be compared: they must have succeeded and use the same model.",
   "Chaleur": "Heat",

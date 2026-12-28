@@ -1,13 +1,17 @@
-# API et calculs sur Render (Francfort). Marche à suivre : docs/deploiement.md
+# API et calculs sur Render (Francfort), offre gratuite : un seul service pour les deux. Marche à suivre : docs/deploiement.md
 services:
   - type: web
     name: matprocess-api
     runtime: docker
     region: frankfurt
-    plan: 0.5c-512mb # 7 $/mois
+    plan: free # 512 Mo, 0,1 processeur, veille après 15 min sans visite
     # Déploiement manuel : les migrations de la base passent avant le nouveau code.
     autoDeployTrigger: "off"
     healthCheckPath: /api/health
+    # shortcut: calculs dans le conteneur de l'API ; worker séparé dès l'offre payante (ADR 0006).
+    # Si l'un des deux s'arrête, le conteneur s'arrête et Render le relance.
+    # Sans guillemets : Render passe lui-même toute la suite à bash -c (render.com/docs/docker).
+    dockerCommand: /bin/bash -c uvicorn industria_api.main:app --host 0.0.0.0 --port $PORT & python -m industria_api.worker & wait -n; exit 1
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -18,7 +22,7 @@ services:
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
-        value: "587"
+        value: "2525" # Render gratuit bloque 25, 465 et 587
       - key: SMTP_USER
         sync: false
       - key: SMTP_PASSWORD
@@ -27,19 +31,8 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
-
-  - type: worker
-    name: matprocess-worker
-    runtime: docker
-    region: frankfurt
-    plan: 1c-2g # 25 $/mois
-    autoDeployTrigger: "off"
-    # Un processus par file : un calcul long ne bloque pas les courts. Si l'un s'arrête, le
-    # conteneur s'arrête et Render le relance.
-    dockerCommand: bash -c "python -m industria_api.worker --queues fast & python -m industria_api.worker --queues heavy & wait -n; exit 1"
-    envVars:
-      - key: DATABASE_URL
-        sync: false
-      # 2 Go pour les deux files : moins que les 4 Go par défaut, à relever avec l'offre.
+      # 0,1 processeur : charger les bibliothèques prend déjà une vingtaine de secondes par calcul.
+      - key: RUN_TIMEOUT_S
+        value: "300"
       - key: RUN_MEMORY_HEAVY_MB
         value: "1536"
