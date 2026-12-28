@@ -2,7 +2,7 @@
 
 Choix et limites : [ADR 0006](adr/0006-hebergement.md). Faire les étapes dans l'ordre. Aucun mot de passe ne va dans le dépôt, qui est public.
 
-Coût prévu (tarifs lus le 2026-12-27) : Supabase 0 $, Render 32 $/mois (API 7 $, calculs 25 $, facturés à la seconde), Cloudflare 0 $ ou 5 $/mois.
+Coût prévu (tarifs lus le 2026-12-27) : Supabase 0 $, Render 0 $ (offre gratuite, API et calculs sur la même machine), Cloudflare 0 $ ou 5 $/mois. Pour des clients, prévoir sur Render environ 32 $/mois : API 7 $, service de calcul séparé 25 $.
 
 ## 1. Base de données (Supabase)
 
@@ -18,7 +18,7 @@ Le script crée les deux rôles et les tables, puis écrit `.env.production` (ja
 
 ## 2. E-mails
 
-Sans serveur d'envoi, les liens de vérification apparaissent seulement dans les journaux de l'API sur Render : suffisant pour un premier essai, pas pour des utilisateurs. Créer un compte chez un fournisseur SMTP et y valider l'adresse d'expédition.
+Sans serveur d'envoi, les liens de vérification apparaissent seulement dans les journaux de l'API sur Render : suffisant pour un premier essai, pas pour des utilisateurs. Créer un compte chez un fournisseur SMTP et y valider l'adresse d'expédition. Render gratuit bloque les ports 25, 465 et 587 : en choisir un qui accepte le port 2525.
 
 ## 3. API et calculs (Render)
 
@@ -26,20 +26,15 @@ Sans serveur d'envoi, les liens de vérification apparaissent seulement dans les
 
 | Variable | Valeur |
 |---|---|
-| `DATABASE_URL` (deux services) | celle de `.env.production` |
+| `DATABASE_URL` | celle de `.env.production` |
 | `PROXY_SECRET` | celle de `.env.production` |
 | `APP_BASE_URL` | adresse du site, par exemple `https://matprocess.VOTRE-SOUS-DOMAINE.workers.dev` |
 | `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | étape 2 ; `SMTP_HOST` vide pour un essai |
 | `GEMINI_API_KEY` | facultative : copilote (offre payante avant d'ouvrir à des clients) |
 
-**Contrôle décisif**, avant d'aller plus loin : dans l'onglet **Shell** de `matprocess-worker`, lancer
+**Contrôle décisif** : lancer un calcul simple depuis le site. S'il échoue avec « l'isolement réseau du calcul est indisponible », Render refuse l'isolement. S'arrêter là : il faut une machine virtuelle pour les calculs (ADR 0006), pas `RUN_NETWORK_ISOLATION=best_effort`.
 
-```sh
-python -c "from industria_api.worker import _isolate; print(_isolate(1536, 1024))"
-```
-
-- `network_off` : tout va bien.
-- `none` : Render refuse l'isolement réseau, et tous les calculs seraient refusés. S'arrêter là : il faut une machine virtuelle pour le worker (ADR 0006), pas `RUN_NETWORK_ISOLATION=best_effort`.
+Limites de l'offre gratuite : 512 Mo et un dixième de processeur, donc 19 s pour un calcul simple et 25 s pour une étude par éléments finis de 3 152 nœuds (mesuré le 2026-12-27, isolement actif). Une étude nettement plus grande peut dépasser la mémoire et faire redémarrer le service. Il se met en veille après 15 minutes sans visite et met plus d'une minute à revenir ; un calcul en cours à ce moment est perdu.
 
 ## 4. Site (Cloudflare)
 
@@ -68,7 +63,7 @@ Les envois suivants gardent ces valeurs : `npm run deploy:vinext`.
 
 ## Mettre à jour
 
-D'abord la base, puis l'API et le worker (**Manual Deploy** sur Render), puis le site :
+D'abord la base, puis l'API (**Manual Deploy** sur Render), puis le site :
 
 ```powershell
 wsl sh wsl-run.sh sh -c 'set -a; . ./.env.production; uv run alembic -c apps/api/alembic.ini upgrade head'
