@@ -278,8 +278,8 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
       await waitForRun(page);
       await panel.getByLabel("Votre message").fill("Que vaut A à la fin ?");
       await panel.getByRole("button", { name: "Envoyer" }).click();
-      await expect(panel.getByText("A vaut 0.368 mol/m³, contre 0.42 attendu.")).toBeVisible();
-      await expect(panel.getByText("à vérifier : 0.42")).toBeVisible();
+      await expect(panel.getByText("A vaut 0.368 mol/m³, contre 42.17 attendu.")).toBeVisible();
+      await expect(panel.getByText("à vérifier : 42.17")).toBeVisible();
       await expectAccessible(page, "copilote, réponse");
       // Téléphone : l'en-tête tient dans la largeur.
       await page.setViewportSize({ width: 390, height: 780 });

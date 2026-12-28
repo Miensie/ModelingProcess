@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from industria_api import security
 from support import PASSWORD, FakeMailer, Register, new_client
 from test_advanced import DECAY
@@ -109,6 +110,24 @@ def test_passwords_are_hashed_one_at_a_time(monkeypatch: pytest.MonkeyPatch) -> 
     assert peak == 1
     assert codes.count(200) == 8 and codes.count(503) == 12
     assert security.hash_password("x") == "x"  # la file se vide
+
+
+def test_invitations_are_limited(register: Register, mailer: FakeMailer) -> None:
+    ada, bob = register(EMAIL), register("bob@example.com")
+
+    def invite(client: TestClient, email: str) -> int:
+        body = {"email": email, "role": "viewer"}
+        return client.post("/api/organization/invitations", json=body).status_code
+
+    before = len(mailer.sent)
+    # Un destinataire : 3 par jour, même en changeant de compte.
+    assert [invite(ada, "cible@example.com") for _ in range(2)] == [201, 201]
+    assert [invite(bob, "Cible@example.com") for _ in range(2)] == [201, 429]
+    # Un expéditeur : 20 par jour, même en changeant d'organisation.
+    assert ada.post("/api/organizations", json={"name": "Autre"}).status_code == 201
+    assert [invite(ada, f"u{i}@example.com") for i in range(19)] == [201] * 18 + [429]
+    assert len(mailer.sent) - before == 21
+    assert invite(bob, "zoe@example.com") == 201
 
 
 def test_free_credits_are_not_unlimited(register: Register) -> None:

@@ -105,18 +105,15 @@ def _limit(db: DB, action: str, email: str, ip: str | None) -> None:
     Fenêtre égale à la validité du lien de réinitialisation : qui est bloqué par les demandes
     d'un tiers a donc toujours reçu un lien encore valable."""
     settings = get_settings()
-    allowed = db.scalar(
-        text("SELECT register_attempt(:action, :email, :ip, :since, :per_email, :per_ip)"),
-        {
-            "action": action,
-            "email": email,
-            "ip": ip,
-            "since": now() - timedelta(minutes=settings.reset_password_minutes),
-            "per_email": settings.mail_max_per_email,
-            "per_ip": settings.mail_max_per_ip,
-        },
+    allowed = audit.allow(
+        db,
+        action,
+        email,
+        minutes=settings.reset_password_minutes,
+        max_subject=settings.mail_max_per_email,
+        ip=ip,
+        max_ip=settings.mail_max_per_ip,
     )
-    db.commit()  # compte même si la suite échoue ; libère la connexion pendant le hachage
     if not allowed:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,

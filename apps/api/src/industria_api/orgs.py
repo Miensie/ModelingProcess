@@ -155,6 +155,30 @@ def invite(body: InvitationIn, ctx: MemberManager) -> InvitationOut:
     )
     if already is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Cette personne est déjà membre.")
+    day = 24 * 60
+    # Deux compteurs : l'expéditeur, puis le destinataire, que plusieurs comptes peuvent viser.
+    if not (
+        audit.allow(
+            ctx.db,
+            "invitation.sender",
+            str(ctx.user.id),
+            minutes=day,
+            max_subject=settings.invitations_per_day,
+        )
+        and audit.allow(
+            ctx.db,
+            "invitation.recipient",
+            body.email,
+            minutes=day,
+            max_subject=settings.mail_max_per_email,
+        )
+    ):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Trop d'invitations envoyées. Réessayez demain.",
+            headers={"Retry-After": str(day * 60)},
+        )
+    set_tenant(ctx.db, user_id=ctx.user.id, org_id=ctx.org_id)  # effacé par le commit
     token, digest = new_token()
     invitation = Invitation(
         organization_id=ctx.org_id,

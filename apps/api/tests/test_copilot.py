@@ -147,8 +147,8 @@ def test_builds_and_runs_a_study_only_after_confirmation(
     llm.steps = [call("get_run", run_id=run.json()["id"]), answer]
     reply = send(client, conv, "Que vaut A à la fin ?")
     assert reply["unsourced"] == [] and "0.368" in reply["text"]
-    llm.steps = [say("A vaut 0,42 mol/m³.")]  # nombre inventé
-    assert send(client, conv, "Et sinon ?")["unsourced"] == ["0,42"]
+    llm.steps = [say("A vaut 42,17 mol/m³.")]  # inventé, et loin du temps CPU (≈ 0,42 s)
+    assert send(client, conv, "Et sinon ?")["unsourced"] == ["42,17"]
 
     detail = client.get(f"/api/copilot/conversations/{conv}").json()
     assert detail["title"].startswith("Décroissance")
@@ -160,7 +160,7 @@ def test_builds_and_runs_a_study_only_after_confirmation(
         "start_run",
         "get_run",
     ]
-    assert [m["unsourced"] for m in detail["messages"]][-1] == ["0,42"]
+    assert [m["unsourced"] for m in detail["messages"]][-1] == ["42,17"]
 
 
 def test_values_must_come_from_the_user(register: Register, llm: ScriptedLLM) -> None:

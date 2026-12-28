@@ -13,6 +13,7 @@ CATALOG: dict[str, str] = {
     "Ce n'est pas le mot de passe choisi à l'inscription. Utilisez « Mot de passe oublié » pour en choisir un nouveau : votre adresse sera confirmée en même temps.": "This is not the password chosen at sign-up. Use “Forgot password” to choose a new one: your address will be confirmed at the same time.",
     "Le serveur est très sollicité. Réessayez dans quelques secondes.": "The server is very busy. Try again in a few seconds.",
     "Limite atteinte : {} organisations créées par compte.": "Limit reached: {} organisations created per account.",
+    "Trop d'invitations envoyées. Réessayez demain.": "Too many invitations sent. Try again tomorrow.",
     "Requête trop volumineuse.": "Request too large.",
     "Réinitialisation du mot de passe": "Password reset",
     "Lien valable {} minutes : {}\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.": "Link valid for {} minutes: {}\nIf you did not make this request, ignore this message.",

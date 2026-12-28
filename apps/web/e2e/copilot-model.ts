@@ -51,7 +51,7 @@ function reply({ messages }: Request): object {
       return callTool("start_run", { scenario_id: result.scenario_id });
     case "get_run": {
       const value = result.series.A.last.toPrecision(3);
-      return { type: "text", text: `A vaut ${value} mol/m³, contre 0.42 attendu.` };
+      return { type: "text", text: `A vaut ${value} mol/m³, contre 42.17 attendu.` };
     }
     default:
       return { type: "text", text: "Le calcul est prêt : confirmez le lancement." };
