@@ -60,6 +60,10 @@ class TokenIn(BaseModel):
     token: Token
 
 
+class VerifyIn(TokenIn):
+    password: Annotated[str, Field(max_length=PASSWORD_MAX)]
+
+
 class ResetRequestIn(BaseModel):
     email: EmailStr
 
@@ -93,6 +97,32 @@ class ProfileIn(BaseModel):
 
 class ActiveOrgIn(BaseModel):
     organization_id: uuid.UUID
+
+
+def _limit(db: DB, action: str, email: str, ip: str | None) -> None:
+    """Refuse trop de demandes pour une adresse e-mail ou une IP, que le compte existe ou non.
+
+    Fenêtre égale à la validité du lien de réinitialisation : qui est bloqué par les demandes
+    d'un tiers a donc toujours reçu un lien encore valable."""
+    settings = get_settings()
+    allowed = db.scalar(
+        text("SELECT register_attempt(:action, :email, :ip, :since, :per_email, :per_ip)"),
+        {
+            "action": action,
+            "email": email,
+            "ip": ip,
+            "since": now() - timedelta(minutes=settings.reset_password_minutes),
+            "per_email": settings.mail_max_per_email,
+            "per_ip": settings.mail_max_per_ip,
+        },
+    )
+    db.commit()  # compte même si la suite échoue ; libère la connexion pendant le hachage
+    if not allowed:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Trop de demandes. Utilisez le dernier e-mail reçu ou réessayez plus tard.",
+            headers={"Retry-After": str(settings.reset_password_minutes * 60)},
+        )
 
 
 def _issue_token(db: DB, user: User, purpose: str, minutes: int) -> str:
@@ -151,6 +181,7 @@ def _send_verification(db: DB, user: User) -> None:
 def signup(body: SignupIn, request: Request, db: DB) -> dict[str, str]:
     # Réponse identique que l'adresse soit connue ou non, et coût identique (hachage dans les
     # deux cas) : l'inscription ne révèle pas quels comptes existent.
+    _limit(db, "auth.signup_requested", body.email, client_ip(request))
     password_hash = hash_password(body.password)
     existing = db.scalar(select(User).where(User.email == body.email))
     if existing is not None:
@@ -183,8 +214,16 @@ def signup(body: SignupIn, request: Request, db: DB) -> dict[str, str]:
 
 
 @router.post("/auth/verify-email", status_code=status.HTTP_204_NO_CONTENT)
-def verify_email(body: TokenIn, request: Request, db: DB) -> None:
+def verify_email(body: VerifyIn, request: Request, db: DB) -> None:
     user = _consume_token(db, body.token, "verify_email")
+    # Un tiers a pu s'inscrire avant avec cette adresse et son propre mot de passe : sans ce
+    # contrôle, le titulaire de l'adresse activerait le mot de passe du tiers.
+    if not verify_password(user.password_hash, body.password):
+        raise HTTPException(  # annule la transaction : le lien reste utilisable
+            status.HTTP_400_BAD_REQUEST,
+            "Ce n'est pas le mot de passe choisi à l'inscription. Utilisez « Mot de passe oublié » "
+            "pour en choisir un nouveau : votre adresse sera confirmée en même temps.",
+        )
     user.email_verified_at = user.email_verified_at or now()
     audit.record(db, "auth.email_verified", actor=user.id, ip=client_ip(request))
 
@@ -207,6 +246,7 @@ def login(body: LoginIn, request: Request, response: Response, db: DB) -> None:
         )
 
     user = db.scalar(select(User).where(User.email == body.email))
+    db.commit()  # libère la connexion pendant le hachage
     if not verify_password(user.password_hash if user else None, body.password) or user is None:
         audit.record(db, "auth.login_failed", subject=body.email, ip=ip)
         db.commit()  # l'échec doit compter même si la requête se termine en erreur
@@ -261,6 +301,7 @@ def password_reset_request(
     body: ResetRequestIn, request: Request, db: DB, background: BackgroundTasks
 ) -> dict[str, str]:
     settings = get_settings()
+    _limit(db, "auth.password_reset_requested", body.email, client_ip(request))
     user = db.scalar(select(User).where(User.email == body.email))
     if user is not None:
         token = _issue_token(db, user, "reset_password", settings.reset_password_minutes)
@@ -277,7 +318,6 @@ def password_reset_request(
                 ),
             ),
         )
-        audit.record(db, "auth.password_reset_requested", actor=user.id, ip=client_ip(request))
     return ACCEPTED
 
 

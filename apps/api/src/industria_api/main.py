@@ -8,11 +8,16 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.middleware.base import RequestResponseEndpoint
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from industria_api import auth, copilot, library, orgs, projects, studies
+from industria_api.config import get_settings
 from industria_api.i18n import LOCALE, locale_from, tr, tr_any
 
-app = FastAPI(title="Matprocess API", version="0.1.0")
+# Pas de documentation en ligne : le schéma s'obtient en local avec app.openapi().
+app = FastAPI(
+    title="Matprocess API", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None
+)
 app.include_router(auth.router)
 app.include_router(orgs.router)
 app.include_router(projects.router)
@@ -30,6 +35,30 @@ async def translated_http_exception(request: Request, exc: HTTPException) -> Res
     # Copie : certaines exceptions sont partagées entre requêtes et gardent leur français.
     translated = HTTPException(exc.status_code, tr_any(exc.detail), exc.headers)
     return await http_exception_handler(request, translated)
+
+
+class BodyLimit:
+    """Refuse un corps trop gros avant de le garder en mémoire, même envoyé par morceaux."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        seen = 0
+
+        async def limited() -> Message:
+            nonlocal seen
+            message = await receive()
+            seen += len(message.get("body", b""))
+            if seen > get_settings().max_body_mb * 1_000_000:
+                raise HTTPException(413, "Requête trop volumineuse.")
+            return message
+
+        await self.app(scope, limited if scope["type"] == "http" else receive, send)
+
+
+# Avant les autres, donc au plus près des routes : eux changeraient l'erreur 413 en 400.
+app.add_middleware(BodyLimit)
 
 
 @app.middleware("http")

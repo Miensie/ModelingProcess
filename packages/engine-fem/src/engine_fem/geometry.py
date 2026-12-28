@@ -151,7 +151,7 @@ class MeshSettings(_Strict):
 
 class Geometry(_Strict):
     dim: Literal[2, 3]
-    unit: str = "m"
+    unit: str = Field(default="m", max_length=32, pattern=r"^[^\W\d]+$")  # un nom : mm, µm, inch
     shapes: list[Shape] = Field(min_length=1, max_length=MAX_SHAPES)
     operations: list[Operation] = Field(default_factory=list, max_length=MAX_SHAPES)
     selections: list[Selection] = Field(default_factory=list, max_length=100)

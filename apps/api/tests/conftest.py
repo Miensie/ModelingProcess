@@ -70,7 +70,8 @@ def register(mailer: FakeMailer) -> Register:
         assert r.status_code == 202, r.text
         assert (
             client.post(
-                "/api/auth/verify-email", json={"token": mailer.token_for(email)}
+                "/api/auth/verify-email",
+                json={"token": mailer.token_for(email), "password": PASSWORD},
             ).status_code
             == 204
         )

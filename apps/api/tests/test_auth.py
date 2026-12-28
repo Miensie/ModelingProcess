@@ -23,7 +23,8 @@ def test_full_signup_flow_and_cookie_flags(mailer: FakeMailer) -> None:
     client = new_client()
     assert signup(client, "ada@example.com") == 202
     assert login(client, "ada@example.com") == 403  # e-mail pas encore vérifié
-    client.post("/api/auth/verify-email", json={"token": mailer.token_for("ada@example.com")})
+    token = mailer.token_for("ada@example.com")
+    client.post("/api/auth/verify-email", json={"token": token, "password": PASSWORD})
     r = client.post("/api/auth/login", json={"email": "ada@example.com", "password": PASSWORD})
     assert r.status_code == 204
     cookie = r.headers["set-cookie"].lower()

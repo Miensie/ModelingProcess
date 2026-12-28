@@ -34,6 +34,8 @@ Sans serveur d'envoi, les liens de vérification apparaissent seulement dans les
 
 **Contrôle décisif** : lancer un calcul simple depuis le site. S'il échoue avec « l'isolement réseau du calcul est indisponible », Render refuse l'isolement. S'arrêter là : il faut une machine virtuelle pour les calculs (ADR 0006), pas `RUN_NETWORK_ISOLATION=best_effort`.
 
+Protections réglables par variable d'environnement (valeurs par défaut dans `apps/api/src/industria_api/config.py`) : `MAX_BODY_MB` (2 Mo par requête, à relever pour de gros fichiers STEP), `MAX_ORGANIZATIONS_PER_USER` (3), `MAIL_MAX_PER_EMAIL` (3) et `MAIL_MAX_PER_IP` (20) par demi-heure.
+
 Limites de l'offre gratuite : 512 Mo et un dixième de processeur, donc 19 s pour un calcul simple et 25 s pour une étude par éléments finis de 3 152 nœuds (mesuré le 2026-12-27, isolement actif). Une étude nettement plus grande peut dépasser la mémoire et faire redémarrer le service. Il se met en veille après 15 minutes sans visite et met plus d'une minute à revenir ; un calcul en cours à ce moment est perdu.
 
 ## 4. Site (Cloudflare)

@@ -29,6 +29,11 @@ class Settings(BaseSettings):
     proxy_secret: str | None = None
     login_max_failures: int = 5  # par compte et par IP, sur la fenêtre ci-dessous
     login_window_minutes: int = 15
+    # Inscriptions et réinitialisations (un e-mail chacune), sur reset_password_minutes.
+    mail_max_per_email: int = 3
+    mail_max_per_ip: int = 20  # plus large : une entreprise peut partager une adresse
+    max_organizations_per_user: int = 3  # chacune reçoit des crédits offerts
+    max_body_mb: float = 2.0  # taille d'une requête ; à relever pour de gros fichiers STEP
     run_timeout_s: float = 60.0  # délai dur par run (docs/03 §5)
     run_memory_mb: int = 1024  # mémoire max du processus de calcul
     # File « heavy » (éléments finis) : maillage et solveurs creux demandent plus (docs/08 : D6
