@@ -22,7 +22,7 @@ services:
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
-        value: "2525" # Render gratuit bloque 25, 465 et 587
+        value: "2587" # Resend, STARTTLS ; Render gratuit bloque 25, 465 et 587
       - key: SMTP_USER
         sync: false
       - key: SMTP_PASSWORD
