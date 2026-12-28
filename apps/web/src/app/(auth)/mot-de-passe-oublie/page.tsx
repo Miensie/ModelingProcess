@@ -17,7 +17,7 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = useState(false);
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold">{t("Mot de passe oublié")}</h1>
+      <h1 className="mb-6 text-3xl font-semibold">{t("Mot de passe oublié")}</h1>
       {sent ? (
         <p role="status">
           {t("Si un compte existe pour cette adresse, un lien de réinitialisation vient d'y être envoyé.")}

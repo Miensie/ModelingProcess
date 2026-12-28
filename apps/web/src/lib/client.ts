@@ -63,8 +63,12 @@ export async function api<T = void>(
   }
   if (response.status === 401 && !path.startsWith("/auth/")) {
     // Hors d'un composant React : pas de routeur ; un rechargement complet vide aussi l'état.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    window.location.assign("/connexion");
+    // Le jeton d'une invitation suit, pour y revenir une fois connecté.
+    const { pathname, search } = window.location;
+    const token = pathname === "/invitation" && new URLSearchParams(search).get("token");
+    window.location.assign(
+      token ? `/connexion?invitation=${encodeURIComponent(token)}` : "/connexion",
+    );
   }
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as {

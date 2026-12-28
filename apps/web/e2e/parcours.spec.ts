@@ -311,3 +311,96 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
   await expect(page.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
   expect(blocked, "Politique de sécurité du contenu").toEqual([]);
 });
+
+test("accueil : granulé calculé, accessible, sans débordement sur téléphone", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.locator("main canvas").first()).toBeVisible();
+  await page.getByRole("slider", { name: "Temps depuis l'immersion" }).fill("4.4");
+  // Série de Fourier de l'étude D1 : le cœur passe sous 80 °C à 4,42 s.
+  await expect(page.locator("dd").nth(1)).toHaveText("80 °C");
+  await expectAccessible(page, "accueil");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("un formulaire envoyé avant l'activation de la page ne met rien dans l'adresse", async ({ page }) => {
+  await page.route("**/*.js*", () => undefined); // scripts jamais reçus
+  for (const path of ["/connexion", "/inscription"]) {
+    await page.goto(path, { waitUntil: "commit" });
+    const password = page.getByLabel("Mot de passe", { exact: true });
+    await password.fill("factice-factice-factice");
+    await expect(page.locator("main button[type=submit]")).toBeDisabled();
+    await password.press("Enter");
+    await page.waitForTimeout(500);
+    expect(new URL(page.url()).search).toBe("");
+  }
+});
+
+test("équipe : inviter, rejoindre, changer de rôle et d'organisation", async ({ browser }, info) => {
+  const stamp = `${info.project.name}-${Date.now()}`;
+  const open = async (who: string) => {
+    const page = await (await browser.newContext()).newPage();
+    const email = `${who.toLowerCase()}-${stamp}@example.com`;
+    const headers = { "X-Requested-With": "industria" };
+    await page.request.post("/api/auth/signup", {
+      headers,
+      data: { name: who, email, password: PASSWORD, organization_name: `Labo ${who}` },
+    });
+    const token = new URLSearchParams((await linkFromOutbox(email, "Confirmez")).split("?")[1]).get("token");
+    await page.request.post("/api/auth/verify-email", { headers, data: { token, password: PASSWORD } });
+    return { page, email };
+  };
+  const login = async (page: Page, email: string) => {
+    await page.getByRole("textbox", { name: "Adresse e-mail" }).fill(email);
+    await page.getByRole("textbox", { name: "Mot de passe" }).fill(PASSWORD);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+  };
+  const [{ page: ada, email: adaEmail }, { page: bob, email: bobEmail }] = [await open("Ada"), await open("Bob")];
+
+  await ada.goto("/connexion");
+  await login(ada, adaEmail);
+  await ada.getByRole("link", { name: "Équipe" }).click();
+  await ada.getByRole("textbox", { name: "Adresse e-mail" }).fill(bobEmail);
+  await ada.getByLabel("Rôle", { exact: true }).selectOption("viewer");
+  await ada.getByRole("button", { name: "Envoyer l'invitation" }).click();
+  await expect(ada.getByText(`Invitation envoyée à ${bobEmail}`)).toBeVisible();
+  await expectAccessible(ada, "équipe");
+
+  // Sans session : la connexion garde l'invitation.
+  await bob.goto(await linkFromOutbox(bobEmail, "Invitation"));
+  await expectAccessible(bob, "invitation");
+  await bob.getByRole("button", { name: "Accepter l'invitation" }).click();
+  await expect(bob.getByText("Connectez-vous avec l'adresse invitée.")).toBeVisible();
+  await login(bob, bobEmail);
+  await bob.getByRole("button", { name: "Accepter l'invitation" }).click();
+  await expect(bob.getByRole("heading", { name: "Projets", level: 1 })).toBeVisible();
+  await bob.getByRole("link", { name: "Équipe" }).click();
+  await expect(bob.getByRole("heading", { name: "Membres de Labo Ada" })).toBeVisible();
+  await expect(bob.getByRole("button", { name: "Envoyer l'invitation" })).toHaveCount(0);
+
+  await ada.reload();
+  await ada.getByLabel("Rôle de Bob", { exact: true }).selectOption("engineer");
+  await ada.getByRole("button", { name: "Enregistrer le rôle de Bob" }).click();
+  await expect(ada.getByRole("button", { name: "Enregistrer le rôle de Bob" })).toBeEnabled();
+  await bob.reload();
+  await expect(bob.getByRole("listitem").filter({ hasText: bobEmail })).toContainText("Ingénieur");
+
+  // Le dernier propriétaire ne peut pas partir ; un membre peut être retiré.
+  ada.on("dialog", (d) => void d.accept());
+  await ada.getByRole("button", { name: "Quitter" }).click();
+  await expect(ada.getByRole("alert").filter({ hasText: "au moins un propriétaire" })).toBeVisible();
+  await ada.getByRole("button", { name: "Retirer Bob" }).click();
+  await expect(ada.getByText(bobEmail)).toHaveCount(0);
+  await bob.reload();
+  await expect(bob.getByText("Vous n'avez pas d'organisation active")).toBeVisible();
+  await bob.getByRole("button", { name: "Changer" }).click();
+  await expect(bob.getByRole("heading", { name: "Membres de Labo Bob" })).toBeVisible();
+  await bob.getByLabel("Nom de l'organisation").fill("Labo Robert");
+  await bob.getByRole("button", { name: "Renommer" }).click();
+  await expect(bob.getByRole("heading", { name: "Membres de Labo Robert" })).toBeVisible();
+
+  await bob.goto("/guide");
+  await expect(bob.getByRole("heading", { name: "Guide de démarrage", level: 1 })).toBeVisible();
+  await expectAccessible(bob, "guide");
+});

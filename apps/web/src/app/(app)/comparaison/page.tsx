@@ -59,7 +59,7 @@ export default function ComparisonPage() {
             { label: t("Comparaison") },
           ]}
         />
-        <h1 className="text-2xl font-semibold">
+        <h1 className="text-3xl font-semibold text-balance">
           {t("Comparaison : « {a} » et « {b} »", { a: ra.scenario_name, b: rb.scenario_name })}
         </h1>
         <p className="text-text-muted">{model.title}</p>

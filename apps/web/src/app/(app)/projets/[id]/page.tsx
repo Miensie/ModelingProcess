@@ -33,7 +33,7 @@ export default function ProjectPage() {
   if (!project || !studies || !models) return <Loading />;
   const chosen = models.find((m) => m.id === (modelId || models[0]?.id));
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex max-w-7xl flex-col gap-6">
       <div>
         <Breadcrumb
           items={[
@@ -41,19 +41,20 @@ export default function ProjectPage() {
             { label: project.name },
           ]}
         />
-        <h1 className="text-2xl font-semibold">{project.name}</h1>
+        <h1 className="text-3xl font-semibold text-balance">{project.name}</h1>
         <p className="text-text-muted">{t(SECTORS[project.sector])}</p>
       </div>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <Panel title={t("Études")}>
         {studies.length === 0 ? (
           <p>{t("Ce projet n'a pas encore d'étude. Créez-en une à partir de la bibliothèque.")}</p>
         ) : (
           <ul className="divide-y divide-border-subtle">
             {studies.map((s) => (
-              <li key={s.id} className="py-2">
+              <li key={s.id} className="py-3">
                 <Link
                   href={`/etudes/${s.id}`}
-                  className="font-semibold text-primary underline-offset-2 hover:underline"
+                  className="text-base font-semibold text-primary underline-offset-2 hover:underline"
                 >
                   {s.name}
                 </Link>
@@ -73,6 +74,7 @@ export default function ProjectPage() {
           </ul>
         )}
       </Panel>
+      <div className="flex flex-col gap-6">
       <Panel title={t("Nouvelle étude")}>
         <form
           className="flex flex-col gap-4"
@@ -89,7 +91,7 @@ export default function ProjectPage() {
           }}
         >
           <ErrorAlert error={error} />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             <Field
               label={t("Nom de l'étude")}
               hint={t("Par exemple le repère de l'équipement : Cuve T-101.")}
@@ -131,6 +133,8 @@ export default function ProjectPage() {
         </form>
       </Panel>
       <NewAdvancedStudy projectId={id} />
+      </div>
+      </div>
     </div>
   );
 }
@@ -159,7 +163,7 @@ function NewAdvancedStudy({ projectId }: { projectId: string }) {
         }}
       >
         <ErrorAlert error={error} />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4">
           <Field label={t("Intitulé de l'étude avancée")}>
             {(p) => (
               <input {...p} name="name" required maxLength={200} className={inputClass} />

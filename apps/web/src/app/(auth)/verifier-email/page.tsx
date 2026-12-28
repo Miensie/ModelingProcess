@@ -20,7 +20,7 @@ export default function VerifyEmailPage() {
   const [done, setDone] = useState(false);
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold">
+      <h1 className="mb-6 text-3xl font-semibold">
         {t("Confirmer votre adresse e-mail")}
       </h1>
       {done ? (

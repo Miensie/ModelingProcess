@@ -1,24 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { ApiError } from "@/lib/client";
 import { useT } from "@/lib/i18n/client";
 import { msg, pageLocale, translate } from "@/lib/i18n/core";
 import type { RunStatus } from "@/lib/types";
 
+const noSubscription = () => () => undefined;
+
 export function Button({
   variant = "primary",
   className = "",
+  disabled,
   ...props
 }: ComponentProps<"button"> & { variant?: "primary" | "secondary" }) {
+  // Avant que React ne prenne la main, le navigateur enverrait le formulaire lui-même, champs et
+  // mot de passe dans l'adresse : l'envoi reste désactivé jusque-là.
+  const hydrated = useSyncExternalStore(noSubscription, () => true, () => false);
   const look =
     variant === "primary"
-      ? "bg-primary-bg text-on-primary hover:opacity-90"
+      ? "bg-primary-bg text-on-primary hover:brightness-110"
       : "border border-border-input bg-surface text-text hover:bg-bg";
   return (
     <button
-      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-60 ${look} ${className}`}
+      className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-medium transition-[filter,background-color,scale] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${look} ${className}`}
+      disabled={disabled || (props.type === "submit" && !hydrated)}
       {...props}
     />
   );
@@ -111,10 +118,10 @@ export function Panel({
   return (
     <section
       aria-labelledby={id}
-      className="rounded-[10px] border border-border-subtle bg-surface p-4"
+      className="rounded-[10px] border border-border-subtle bg-surface p-5"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 id={id} className="text-base font-semibold">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 id={id} className="text-lg font-semibold">
           {title}
         </h2>
         {actions}

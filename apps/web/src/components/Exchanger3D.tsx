@@ -5,13 +5,12 @@ import { useEffect, useId, useMemo, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { useT } from "@/lib/i18n/client";
+import { VIRIDIS, VIRIDIS_CSS } from "@/lib/viridis";
 
 // Proportions schématiques : la scène n'est pas à l'échelle de l'équipement.
 const LENGTH = 6;
 const R_HOT = 0.32;
 const R_COLD = 0.75;
-// Viridis : perceptuellement uniforme, lisible en cas de daltonisme et en niveaux de gris.
-export const VIRIDIS = ["#440154", "#3b528b", "#21918c", "#5ec962", "#fde725"];
 
 export function colorAt(f: number): THREE.Color {
   const g = Math.min(1, Math.max(0, f)) * (VIRIDIS.length - 1);
@@ -156,6 +155,7 @@ export default function Exchanger3D({
         className="h-72 w-full overflow-hidden rounded-md border border-border-subtle bg-bg"
       >
         <Canvas
+          flat // sans correction de tons, sinon les couleurs s'écartent de la légende
           frameloop="demand"
           camera={{ position: [0, 2.4, 7.5], fov: 40 }}
           fallback={
@@ -197,9 +197,7 @@ export default function Exchanger3D({
         <div
           aria-hidden="true"
           className="h-3 w-full max-w-md rounded-sm"
-          style={{
-            background: `linear-gradient(to right, ${VIRIDIS.join(", ")})`,
-          }}
+          style={{ background: VIRIDIS_CSS }}
         />
         <p className="tabular flex max-w-md justify-between text-sm">
           <span>{t("{v} K (violet)", { v: fmt(scale.lo) })}</span>

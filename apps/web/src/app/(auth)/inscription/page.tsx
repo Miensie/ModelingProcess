@@ -20,7 +20,7 @@ export default function SignupPage() {
   if (sentTo)
     return (
       <div role="status">
-        <h1 className="mb-4 text-2xl font-semibold">
+        <h1 className="mb-4 text-3xl font-semibold">
           {t("Vérifiez votre boîte de réception")}
         </h1>
         <p>
@@ -36,7 +36,7 @@ export default function SignupPage() {
     );
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold">{t("Créer un compte")}</h1>
+      <h1 className="mb-6 text-3xl font-semibold">{t("Créer un compte")}</h1>
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {

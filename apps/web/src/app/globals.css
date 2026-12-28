@@ -2,37 +2,38 @@
 
 /* Jetons du design system (docs/05 §4.2). Contrastes vérifiés dans ce document. */
 :root {
-  --bg: #f7f9fc;
+  color-scheme: light dark;
+  --bg: #f4f6f5;
   --surface: #ffffff;
-  --text: #0b1220;
-  --text-muted: #475569;
-  --focus-ring: #1d4ed8;
+  --text: #101817;
+  --text-muted: #4a5957;
+  --focus-ring: #0f6b66;
   --danger: #b91c1c;
-  --success: #15803d;
-  --primary: #1d4ed8;
-  --primary-bg: #1d4ed8;
-  --accent: #0e7490;
-  --warning: #b45309;
-  --border-input: #64748b;
-  --border-subtle: #cbd5e1;
+  --success: #15753a;
+  --primary: #0f6b66;
+  --primary-bg: #0f6b66;
+  --accent: #4347a0;
+  --warning: #a34a08;
+  --border-input: #667673;
+  --border-subtle: #d3dbd9;
   --on-primary: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0a1428;
-    --surface: #111e36;
-    --text: #e6edf7;
-    --text-muted: #94a3b8;
-    --focus-ring: #60a5fa;
+    --bg: #0b1211;
+    --surface: #131d1b;
+    --text: #e6efed;
+    --text-muted: #9bb0ac;
+    --focus-ring: #5fd0c5;
     --danger: #f87171;
     --success: #4ade80;
-    --primary: #60a5fa;
-    --primary-bg: #2563eb;
-    --accent: #22d3ee;
+    --primary: #5fd0c5;
+    --primary-bg: #13756f;
+    --accent: #a9adf7;
     --warning: #fbbf24;
-    --border-input: #64748b;
-    --border-subtle: #334155;
+    --border-input: #71847f;
+    --border-subtle: #2a3936;
     --on-primary: #ffffff;
   }
 }
@@ -53,6 +54,7 @@
   --color-border-subtle: var(--border-subtle);
   --font-sans: var(--font-inter);
   --font-mono: var(--font-plex-mono);
+  --font-display: var(--font-archivo);
 }
 
 html {
@@ -64,6 +66,14 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+h1,
+h2,
+.font-display {
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-stretch: 112%;
+  letter-spacing: -0.015em;
 }
 
 :focus-visible {

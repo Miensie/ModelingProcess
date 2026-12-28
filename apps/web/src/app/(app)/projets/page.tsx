@@ -25,23 +25,31 @@ export default function ProjectsPage() {
   const { pending, error, run } = useSubmit();
   const { t, fmtDate } = useT();
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{t("Projets")}</h1>
+    <div className="flex max-w-7xl flex-col gap-6">
+      <h1 className="text-3xl font-semibold text-balance">{t("Projets")}</h1>
       <ErrorAlert error={loadError} />
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       {projects === null && !loadError ? (
         <Loading />
       ) : projects && projects.length === 0 ? (
-        <p>{t("Aucun projet pour l'instant. Créez votre premier projet ci-dessous.")}</p>
+        <div className="rounded-[10px] border border-dashed border-border-input p-8">
+          <p className="max-w-prose text-base">
+            {t("Aucun projet pour l'instant. Donnez un nom au premier, puis choisissez une étude de départ déjà remplie.")}
+          </p>
+          <Link href="/guide" className="mt-3 inline-block text-primary underline underline-offset-2">
+            {t("Suivre le guide pas à pas")}
+          </Link>
+        </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="divide-y divide-border-subtle rounded-[10px] border border-border-subtle bg-surface">
           {projects?.map((p) => (
             <li
               key={p.id}
-              className="rounded-[10px] border border-border-subtle bg-surface p-4"
+              className="p-4"
             >
               <Link
                 href={`/projets/${p.id}`}
-                className="font-semibold text-primary underline-offset-2 hover:underline"
+                className="text-base font-semibold text-primary underline-offset-2 hover:underline"
               >
                 {p.name}
               </Link>
@@ -71,7 +79,7 @@ export default function ProjectsPage() {
             });
           }}
         >
-          <div className="sm:col-span-2">
+          <div className="empty:hidden sm:col-span-2">
             <ErrorAlert error={error} />
           </div>
           <Field label={t("Nom du projet")}>
@@ -122,6 +130,7 @@ export default function ProjectsPage() {
           </div>
         </form>
       </Panel>
+      </div>
     </div>
   );
 }

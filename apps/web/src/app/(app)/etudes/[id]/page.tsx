@@ -66,7 +66,7 @@ export default function StudioPage() {
             { label: `${st.name} · version ${latest.number}` },
           ]}
         />
-        <h1 className="text-2xl font-semibold">{st.name}</h1>
+        <h1 className="text-3xl font-semibold text-balance">{st.name}</h1>
         <p className="text-text-muted">
           {st.model.title} ·{" "}
           {t("version {n} du {date}", { n: latest.number, date: fmtDate(latest.created_at) })}
@@ -403,7 +403,7 @@ function AdvancedStudy({
             { label: `${study.name} · version ${latest.number}` },
           ]}
         />
-        <h1 className="text-2xl font-semibold">{study.name}</h1>
+        <h1 className="text-3xl font-semibold text-balance">{study.name}</h1>
         <p className="text-text-muted">
           {t("Étude avancée ({kind})", { kind: study.model_id.replace("spec:", "") })} ·{" "}
           {t("version {n} du {date}", { n: latest.number, date: fmtDate(latest.created_at) })}

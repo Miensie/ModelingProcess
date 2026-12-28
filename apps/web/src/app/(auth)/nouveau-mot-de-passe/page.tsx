@@ -20,7 +20,7 @@ export default function ResetPasswordPage() {
   const [done, setDone] = useState(false);
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold">{t("Nouveau mot de passe")}</h1>
+      <h1 className="mb-6 text-3xl font-semibold">{t("Nouveau mot de passe")}</h1>
       {done ? (
         <p role="status">
           {t("Mot de passe modifié.")}{" "}
