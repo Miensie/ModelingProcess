@@ -52,6 +52,8 @@ const LABELS: Record<string, string> = {
   thickness: msg("Épaisseur"),
   value: msg("Valeur"),
   h: msg("Coefficient d'échange h"),
+  kind: msg("Type"),
+  element_order: msg("Ordre des éléments"),
 };
 
 export const SOURCES: Record<string, string> = {

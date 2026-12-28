@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Button,
   ErrorAlert,
@@ -15,11 +15,17 @@ import { useT } from "@/lib/i18n/client";
 
 export default function LoginPage() {
   const router = useRouter();
+  const invitation = useSearchParams().get("invitation");
   const { pending, error, run } = useSubmit();
   const { t } = useT();
   return (
     <>
-      <h1 className="mb-6 text-2xl font-semibold">{t("Connexion")}</h1>
+      <h1 className="mb-6 text-3xl font-semibold">{t("Connexion")}</h1>
+      {invitation && (
+        <p className="mb-4">
+          {t("Connectez-vous avec l'adresse invitée. Sans compte, créez-en un avec cette adresse, puis rouvrez le lien de l'invitation.")}
+        </p>
+      )}
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -30,7 +36,11 @@ export default function LoginPage() {
               method: "POST",
               body: { email: f.get("email"), password: f.get("password") },
             });
-            router.push("/projets");
+            router.push(
+              invitation
+                ? `/invitation?token=${encodeURIComponent(invitation)}`
+                : "/projets",
+            );
           });
         }}
       >

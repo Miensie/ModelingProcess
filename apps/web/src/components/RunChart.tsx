@@ -42,6 +42,10 @@ export function RunChart({
     if (!el) return;
     const css = getComputedStyle(document.documentElement);
     const color = (name: string) => css.getPropertyValue(name).trim();
+    const axis = {
+      axisLabel: { color: color("--text-muted") },
+      splitLine: { lineStyle: { color: color("--border-subtle") } },
+    };
     const chart = echarts.init(el, undefined, { renderer: "svg" });
     chart.setOption({
       // Description dans la langue de la page ; les valeurs détaillées sont dans le tableau relié.
@@ -77,13 +81,14 @@ export function RunChart({
       legend: { show: false },
       toolbox: { feature: { saveAsImage: { title: "PNG", name: title } } },
       xAxis: {
+        ...axis,
         type: "value",
         name: `${axisName} [${tUnit}]`,
         nameLocation: "middle",
         nameGap: 30,
         min: 0,
       },
-      yAxis: { type: "value", name: `[${unit}]`, scale: true },
+      yAxis: { ...axis, type: "value", name: `[${unit}]`, scale: true },
       dataZoom: [{ type: "inside" }],
       series: lines
         .filter((l) => shown.includes(l.key))

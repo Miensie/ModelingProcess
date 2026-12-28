@@ -3,12 +3,13 @@
 // Champ éléments finis (2D : triangles, 3D : faces extérieures des tétraèdres), coloré par une
 // grandeur aux nœuds ou par élément, avec déformée amplifiée pour le déplacement.
 
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useId, useMemo, useState } from "react";
 import * as THREE from "three";
-import { colorAt, Controls, VIRIDIS } from "@/components/Exchanger3D";
+import { colorAt, Controls } from "@/components/Exchanger3D";
 import { useT } from "@/lib/i18n/client";
 import { msg } from "@/lib/i18n/core";
+import { VIRIDIS_CSS } from "@/lib/viridis";
 
 export type Field = {
   points: number[][];
@@ -90,8 +91,16 @@ function Surface({
     return g;
   }, [field, faces, name, deformation, scale, dim]);
   useEffect(() => () => geometry.dispose(), [geometry]);
+  // En 2D, la pièce remplit le cadre, quelle que soit sa forme.
+  const { viewport } = useThree();
+  const fit = useMemo(() => {
+    if (dim === 3) return 1;
+    geometry.computeBoundingBox();
+    const size = geometry.boundingBox!.getSize(new THREE.Vector3());
+    return 0.9 * Math.min(viewport.width / (size.x || 1), viewport.height / (size.y || 1));
+  }, [geometry, dim, viewport.width, viewport.height]);
   return (
-    <mesh geometry={geometry}>
+    <mesh geometry={geometry} scale={fit}>
       {/* Non éclairé : la couleur affichée est exactement celle de la légende. */}
       <meshBasicMaterial vertexColors side={THREE.DoubleSide} />
     </mesh>
@@ -165,9 +174,10 @@ export default function FieldView({ field, at }: { field: Field; at?: number }) 
       <div
         role="img"
         aria-label={summary}
-        className="h-96 w-full overflow-hidden rounded-md border border-border-subtle bg-bg"
+        className="h-64 w-full sm:h-96 overflow-hidden rounded-md border border-border-subtle bg-bg"
       >
         <Canvas
+          flat // sans correction de tons, sinon les couleurs s'écartent de la légende
           frameloop="demand"
           camera={{ position: dim === 2 ? [0, 0, 1.6] : [0.6, -0.8, 0.6], fov: 40, up: [0, 0, 1] }}
           fallback={
@@ -190,7 +200,7 @@ export default function FieldView({ field, at }: { field: Field; at?: number }) 
         <div
           aria-hidden="true"
           className="h-3 w-full max-w-md rounded-sm"
-          style={{ background: `linear-gradient(to right, ${VIRIDIS.join(", ")})` }}
+          style={{ background: VIRIDIS_CSS }}
         />
         <p className="tabular flex max-w-md justify-between text-sm">
           <span>

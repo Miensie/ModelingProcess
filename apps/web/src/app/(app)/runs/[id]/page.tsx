@@ -148,7 +148,7 @@ function RunHeader({ run }: { run: LibraryRun }) {
           { label: t("Scénario « {name} »", { name: run.scenario_name }) },
         ]}
       />
-      <h1 className="text-2xl font-semibold">
+      <h1 className="text-3xl font-semibold text-balance">
         {t("Résultats du scénario « {name} »", { name: run.scenario_name })}
       </h1>
       <p className="text-text-muted">
@@ -486,7 +486,7 @@ function AdvancedRun({ run }: { run: RunDetail }) {
             { label: run.scenario_name },
           ]}
         />
-        <h1 className="text-2xl font-semibold">
+        <h1 className="text-3xl font-semibold text-balance">
           {run.study_name} · {run.scenario_name}
         </h1>
         <p className="text-text-muted">

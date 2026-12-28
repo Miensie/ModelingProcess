@@ -73,47 +73,49 @@ Dashboard, listes, résultats (graphiques en pleine largeur, un par écran), rap
 
 ### 4.1 Principes visuels
 - **Densité d'outil d'ingénierie :** beaucoup d'information lisible, alignements stricts, chiffres en police tabulaire.
-- **La couleur porte un sens :** bleu électrique = action, cyan = donnée dynamique ou série principale, rouge, orange et vert = états. Pas de dégradé décoratif ni de glassmorphism. Pas de carte sans raison : on préfère les tableaux et les panneaux.
+- **La couleur porte un sens :** vert pétrole = action, indigo = série principale, viridis = champ calculé, rouge, orange et vert = états. Pas de dégradé décoratif ni de glassmorphism. Pas de carte sans raison : on préfère les tableaux et les panneaux.
 - **Toujours une unité** à côté d'une valeur physique.
 
 ### 4.2 Couleurs (contraste mesuré selon la formule WCAG 2.x)
 
+Refonte du 28 décembre 2026 : fond neutre et vert pétrole, proche du milieu de l'échelle viridis qui colore les résultats.
+
 | Jeton | Clair | Sombre | Contraste minimal mesuré (sur `bg` et `surface`, clair · sombre) |
 |---|---|---|---|
-| `bg` | `#F7F9FC` | `#0A1428` (bleu nuit) | — |
-| `surface` | `#FFFFFF` | `#111E36` | — |
-| `text` | `#0B1220` | `#E6EDF7` | 17,7:1 · 14,1:1 |
-| `text-muted` | `#475569` | `#94A3B8` | 7,2:1 · 6,5:1 |
-| `primary` (bleu électrique) | `#1D4ED8` | `#60A5FA` (texte) / `#2563EB` (fond bouton) | texte 6,3:1 · 6,5:1 ; texte blanc sur bouton 6,7:1 · 5,2:1 |
-| `link` | `#1D4ED8` | `#60A5FA` | 6,3:1 · 6,5:1 |
-| `accent` (cyan, données) | `#0E7490` | `#22D3EE` | 5,1:1 · 9,2:1 |
-| `danger` | `#B91C1C` | `#F87171` | 6,1:1 · 6,0:1 |
-| `warning` | `#B45309` | `#FBBF24` | 4,8:1 · 10,0:1 |
-| `success` | `#15803D` | `#4ADE80` | 4,8:1 · 9,5:1 |
-| `border-input` | `#64748B` | `#64748B` | 4,5:1 · 3,5:1 (≥ 3:1 requis pour les composants d'interface) |
-| `focus-ring` | `#1D4ED8` | `#60A5FA` | 6,3:1 · 6,5:1 (≥ 3:1 requis) |
-| `on-status` (texte sur aplat d'état) | `#FFFFFF` | `#0B1220` | ≥ 5,0:1 · ≥ 6,8:1 |
-| `border-subtle` | `#CBD5E1` | `#334155` | 1,4:1 · 1,6:1 : **séparateurs décoratifs uniquement**, jamais seuls pour délimiter un champ |
+| `bg` | `#F4F6F5` | `#0B1211` | — |
+| `surface` | `#FFFFFF` | `#131D1B` | — |
+| `text` | `#101817` | `#E6EFED` | 16,6:1 · 14,7:1 |
+| `text-muted` | `#4A5957` | `#9BB0AC` | 6,8:1 · 7,5:1 |
+| `primary`, `focus-ring` (vert pétrole) | `#0F6B66` | `#5FD0C5` (texte) / `#13756F` (fond bouton) | texte 5,8:1 · 9,3:1 ; texte blanc sur bouton 6,3:1 · 5,5:1 |
+| `accent` (indigo, première série) | `#4347A0` | `#A9ADF7` | 7,3:1 · 8,2:1 |
+| `danger` | `#B91C1C` | `#F87171` | 6,0:1 · 6,2:1 |
+| `warning` | `#A34A08` | `#FBBF24` | 5,5:1 · 10,3:1 |
+| `success` | `#15753A` | `#4ADE80` | 5,3:1 · 9,9:1 |
+| `border-input` | `#667673` | `#71847F` | 4,4:1 · 4,4:1 (≥ 3:1 requis pour les composants d'interface) |
+| `border-subtle` | `#D3DBD9` | `#2A3936` | 1,3:1 · 1,4:1 : **séparateurs décoratifs uniquement**, jamais seuls pour délimiter un champ |
 
-**Règle de lecture du tableau :** chaque ratio est le **minimum** des contrastes mesurés sur `bg` et sur `surface` du même thème (le fond le plus défavorable fait foi). Toutes les paires texte/fond dépassent 4,5:1 (AA) ; les ratios ont été calculés, pas estimés, et seront revérifiés automatiquement (axe-core) sur les écrans réels.
+Chaque ratio est le **minimum** des contrastes calculés sur `bg` et sur `surface` du même thème. axe-core les revérifie sur les écrans réels, dans les deux thèmes.
 
 **Règles d'usage :**
-- en sombre, tout texte de couleur primaire utilise `#60A5FA` : `#3B82F6` n'offre que 4,52:1 sur `surface`, sans marge ;
 - les badges d'état en aplat utilisent `on-status` : en sombre, un texte blanc sur un aplat d'état échoue (1,7 à 2,8:1) ;
-- aucune opacité réduite sur du texte ou une bordure de champ : les marges de `border-input` (4,5:1) et des couleurs d'état claires (4,8:1 sur `bg`) ne le permettent pas ;
+- aucune opacité réduite sur du texte ou une bordure de champ : les marges de `border-input` (4,4:1) et des couleurs d'état claires (5,3:1 sur `bg`) ne le permettent pas ;
 - les états survol, pressé, désactivé et sélection (nœud, arête, ligne de tableau) seront définis comme jetons au début du prototype, avec la même vérification de contraste ; une sélection ne repose jamais sur la seule couleur (bordure ou marqueur en plus).
 
 **Palette de séries pour les graphiques :** 6 teintes distinguables par des daltoniens (deutéranopie, protanopie), validées avec un outil de simulation au moment de l'implémentation ; chacune atteint au moins 3:1 face au fond du graphique (SC 1.4.11), dans les deux thèmes. Les courbes se distinguent aussi par le tracé (plein, tirets) et par des marqueurs, pas seulement par la couleur.
 
 ### 4.3 Typographie
-- **Interface :** Inter (ou IBM Plex Sans), tailles 12 / 14 / 16 / 20 / 24 / 32 px, base 14 px dans les écrans outils et 16 px dans les contenus.
+- **Titres :** Archivo, largeur 112 %.
+- **Interface :** Inter, tailles 12 / 14 / 16 / 20 / 24 / 32 px, base 14 px dans les écrans outils et 16 px dans les contenus.
 - **Valeurs numériques :** `font-variant-numeric: tabular-nums` ; IBM Plex Mono pour les équations en ligne, les journaux et les identifiants.
 - **Équations :** rendu KaTeX avec `output: "htmlAndMathml"`, y compris en rendu serveur (l'option `"html"` supprime le MathML lu par les lecteurs d'écran) ; la source LaTeX reste copiable. Les équations « en ligne » passent aussi par KaTeX, pas par du texte en police mono.
 
 ### 4.4 Espacements, formes, mouvement
 - Grille de 4 px ; rayons de 6 px (contrôles) et 10 px (panneaux).
 - Ombres minimales : la séparation passe par les surfaces et les bordures.
-- Animations de 150–200 ms, désactivées si `prefers-reduced-motion`.
+- Animations de 150–250 ms dans l'espace connecté, désactivées si `prefers-reduced-motion`.
+- **Accueil (Three.js + GSAP) :** les scènes ne montrent que des champs calculés. Granulé : solution exacte (`src/lib/pellet.ts`). Moule et patte : champs d'engine-fem produits par `scripts/build-showcase.py`, à relancer si le moteur ou les études D5 et D6 changent. La 3D se charge à l'approche de l'écran ; sans WebGL ou avec moins de mouvement, textes et valeurs restent.
+- GSAP se charge seulement dans le navigateur, par `src/lib/gsap.ts` : importé côté serveur, il fait répondre 500 à Cloudflare (`next start` ne le montre pas). ESLint refuse tout autre import.
+- GSAP est utilisé sous sa [licence standard gratuite](https://gsap.com/community/standard-license/), qui couvre l'usage commercial mais exclut les outils de création d'animations concurrents de Webflow.
 
 ### 4.5 Composants de base (shadcn/ui + spécifiques)
 - **Génériques :** bouton, champ, select, combobox, onglets, dialogue, tiroir, toast, tableau de données (tri, pagination côté serveur), badge d'état, menu de commandes ⌘K.

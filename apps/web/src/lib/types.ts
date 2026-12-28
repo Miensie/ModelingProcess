@@ -13,6 +13,14 @@ export type Me = {
   }[];
 };
 
+export type Member = {
+  user_id: string;
+  name: string;
+  email: string;
+  role: Role;
+  joined_at: string;
+};
+
 export type Sector =
   "plastics" | "pharma" | "food" | "brewing" | "chemical" | "other";
 
