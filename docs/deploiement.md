@@ -18,17 +18,19 @@ Le script crée les deux rôles et les tables, puis écrit `.env.production` (ja
 
 ## 2. E-mails
 
-Sans serveur d'envoi, les liens de vérification apparaissent seulement dans les journaux de l'API sur Render : suffisant pour un premier essai, pas pour des utilisateurs. Render gratuit [bloque les ports 25, 465 et 587](https://render.com/changelog/free-web-services-will-no-longer-allow-outbound-traffic-to-smtp-ports) : il faut un fournisseur qui accepte le port 2525 (déjà réglé dans `render.yaml`). Que Render laisse passer ce port reste à vérifier par un envoi réel.
+Sans serveur d'envoi, les liens de vérification apparaissent seulement dans les journaux de l'API sur Render : suffisant pour un premier essai, pas pour des utilisateurs. Render gratuit [bloque les ports 25, 465 et 587](https://render.com/changelog/free-web-services-will-no-longer-allow-outbound-traffic-to-smtp-ports) : il faut un fournisseur qui accepte un autre port avec STARTTLS. `render.yaml` règle 2587, celui de Resend. Vérifié le 28 décembre 2026 : un e-mail envoyé depuis Render gratuit par ce port est bien arrivé.
 
 Comparaison du 28 décembre 2026, offres gratuites :
 
-| Fournisseur | Limite gratuite | Port 2525 | Expéditeur |
+| Fournisseur | Limite gratuite | Autre port (STARTTLS) | Expéditeur |
 |---|---|---|---|
-| [Brevo](https://www.brevo.com/free-smtp-server) (conseillé) | 300 par jour | oui | [domaine à soi nécessaire](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders) pour une bonne réception |
-| [Mailjet](https://www.mailjet.com/products/email-api/smtp-relay) | 200 par jour, 6 000 par mois | oui | domaine conseillé |
-| [Resend](https://resend.com/docs/knowledge-base/resend-sending-limits) | 100 par jour, 3 000 par mois | non trouvé (2465 et 2587) | domaine obligatoire |
+| [Brevo](https://www.brevo.com/free-smtp-server) | 300 par jour | 2525 | [domaine à soi nécessaire](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders) pour une bonne réception |
+| [Mailjet](https://www.mailjet.com/products/email-api/smtp-relay) | 200 par jour, 6 000 par mois | 2525 | domaine conseillé |
+| [Resend](https://resend.com/docs/knowledge-base/account-quotas-and-limits) (retenu) | 100 par jour, 3 000 par mois | [2587](https://resend.com/docs/send-with-smtp) | domaine obligatoire |
 
-Avec Brevo : `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_USER` et `SMTP_PASSWORD` = identifiant et clé SMTP du compte, `MAIL_FROM` = une adresse du domaine validé. Une adresse gmail.com ne peut pas être authentifiée : Brevo la remplace par la sienne.
+Avec Resend : `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=2587`, `SMTP_USER=resend`, `SMTP_PASSWORD` = une clé API limitée à l'envoi et au domaine, `MAIL_FROM` = `Matprocess <adresse du domaine validé>`. La limite de 100 par jour est partagée par tout le compte Resend, e-mails reçus compris.
+
+Avec Brevo : `SMTP_PORT=2525`, `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_USER` et `SMTP_PASSWORD` = identifiant et clé SMTP du compte, `MAIL_FROM` = une adresse du domaine validé. Une adresse gmail.com ne peut pas être authentifiée : Brevo la remplace par la sienne.
 
 ## 3. API et calculs (Render)
 
@@ -39,7 +41,7 @@ Avec Brevo : `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_USER` et `SMTP_PASSWORD` = 
 | `DATABASE_URL` | celle de `.env.production` |
 | `PROXY_SECRET` | celle de `.env.production` |
 | `APP_BASE_URL` | adresse du site, par exemple `https://matprocess.VOTRE-SOUS-DOMAINE.workers.dev` |
-| `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | étape 2 ; `SMTP_HOST` vide pour un essai |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | étape 2 ; `SMTP_HOST` vide pour un essai |
 | `GEMINI_API_KEY` | facultative : copilote (offre payante avant d'ouvrir à des clients) |
 
 **Contrôle décisif** : lancer un calcul simple depuis le site. S'il échoue avec « l'isolement réseau du calcul est indisponible », Render refuse l'isolement. S'arrêter là : il faut une machine virtuelle pour les calculs (ADR 0006), pas `RUN_NETWORK_ISOLATION=best_effort`.
