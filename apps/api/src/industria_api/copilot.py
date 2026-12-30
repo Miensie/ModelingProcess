@@ -5,8 +5,9 @@ Le modèle n'agit que par les outils ci-dessous, avec les permissions de l'utili
 hors de son rôle ne lui est pas proposé). Chaque appel est journalisé dans agent_actions.
 Garde-fous déterministes :
 - une valeur de source « user » écrite par le copilote doit figurer dans les messages de
-  l'utilisateur (ou dans la version précédente) ; « material_db » et « dataset » lui sont
-  fermées tant qu'il n'a pas d'outil pour les lire ; il ne valide jamais une hypothèse ;
+  l'utilisateur (ou dans la version précédente) ; « material_db » n'est acceptée que si la
+  valeur est bien celle de la fiche citée ; « dataset » lui est fermée ; il ne valide jamais une
+  hypothèse ;
 - un run ne part qu'après un clic de l'utilisateur (action « pending », puis /confirm) ;
 - chaque nombre de la réponse doit provenir de l'utilisateur ou d'un résultat d'outil : les
   autres sont rendus dans « unsourced », que l'interface signale.
@@ -41,7 +42,7 @@ from sim_core.contract import UNITS
 from sim_core.spec import ModelSpec
 from sqlalchemy import func, select
 
-from industria_api import library, projects, studies
+from industria_api import library, materials, projects, studies
 from industria_api.config import get_settings
 from industria_api.copilot_prompts import LANGUAGE, SYSTEM
 from industria_api.copilot_prompts import TOOLS as DESCRIPTIONS
@@ -355,10 +356,10 @@ def source_problems(
     problems = []
     for path, q in _quantities(spec):
         source = q.get("source")
-        if source in ("material_db", "dataset"):
+        if source == "dataset":
             problems.append(
                 f"{path} : source « {source} » non disponible pour le copilote "
-                "(utiliser « user », « assumption » ou « illustrative »)"
+                "(utiliser « user », « material_db », « assumption » ou « illustrative »)"
             )
         elif (
             source == "user"
@@ -407,6 +408,20 @@ class _Study(_Args):
 
 class _Run(_Args):
     run_id: uuid.UUID
+
+
+class _Search(_Args):
+    query: Annotated[str, Field(max_length=200)] = ""
+
+
+class _Material(_Args):
+    material_id: str
+    version: int | None = None
+
+
+class _Values(materials.ValuesIn):
+    model_config = ConfigDict(extra="forbid")
+    material_id: str
 
 
 class _Kind(_Args):
@@ -474,7 +489,7 @@ def _checked(t: Turn, spec: dict[str, Any], base: dict[str, Any] | None) -> None
     problems = source_problems(spec, t.said, base)
     if problems:
         raise _invalid(problems)
-    studies._parse_spec(spec)
+    materials.check(t.ctx, studies._parse_spec(spec))
 
 
 def _list_projects(t: Turn, _: _Nothing) -> Any:
@@ -502,6 +517,27 @@ def _get_study(t: Turn, a: _Study) -> Any:
 
 def _library(_t: Turn, _: _Nothing) -> Any:
     return [c.model_dump(mode="json") for c in library.list_models()]
+
+
+def _search_materials(t: Turn, a: _Search) -> Any:
+    words = a.query.casefold().split()
+    found = []
+    for m in materials.list_materials(t.ctx):
+        original = materials.find(t.ctx, m.id, m.version).name  # nom français, quelle que soit
+        text = f"{m.id} {m.name} {original} {m.composition} {m.category}".casefold()  # la langue
+        if all(w in text for w in words):
+            found.append(m.model_dump(mode="json"))
+    return found
+
+
+def _get_material(t: Turn, a: _Material) -> Any:
+    m = materials.get_material(a.material_id, t.ctx, a.version)
+    return m.model_dump(mode="json", exclude={"sheet": True, "details": {"__all__": {"curve"}}})
+
+
+def _material_values(t: Turn, a: _Values) -> Any:
+    values = materials.material_values(a.material_id, a, t.ctx)
+    return [v.model_dump(mode="json") for v in values]
 
 
 def _schema(_t: Turn, a: _Kind) -> Any:
@@ -678,7 +714,7 @@ def _start_run(t: Turn, a: _Scenario) -> Any:
 @dataclass(frozen=True)
 class Tool:
     permission: Permission
-    args: type[_Args]
+    args: type[BaseModel]
     run: Callable[[Turn, Any], Any]
 
 
@@ -687,6 +723,9 @@ TOOLS: dict[str, Tool] = {
     "list_studies": Tool(Permission.VIEW, _Project, _list_studies),
     "get_study": Tool(Permission.VIEW, _Study, _get_study),
     "list_library_models": Tool(Permission.VIEW, _Nothing, _library),
+    "search_materials": Tool(Permission.VIEW, _Search, _search_materials),
+    "get_material": Tool(Permission.VIEW, _Material, _get_material),
+    "material_values": Tool(Permission.VIEW, _Values, _material_values),
     "spec_schema": Tool(Permission.VIEW, _Kind, _schema),
     "check_spec": Tool(Permission.VIEW, _Check, _check_spec),
     "create_spec_study": Tool(Permission.EDIT, _NewStudy, _create_study),

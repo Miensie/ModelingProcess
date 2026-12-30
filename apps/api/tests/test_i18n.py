@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from industria_api.i18n import LOCALE, locale_from, tr
 from industria_api.main import app
 from industria_api.messages_en import CATALOG
+from sim_core.materials import catalogue
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCES = [ROOT / "apps/api/src", ROOT / "packages/sim-core/src", ROOT / "packages/engine-fem/src"]
@@ -80,6 +81,16 @@ def test_every_french_message_has_an_english_translation() -> None:
         if text not in CATALOG and text not in NOT_MESSAGES
     }
     assert not missing, "Ajouter à messages_en.CATALOG :\n" + "\n".join(sorted(missing))
+
+
+def test_public_material_sheets_are_translated() -> None:
+    texts = {
+        t
+        for m in catalogue()
+        for p in m.properties
+        for t in (m.name, m.composition, m.description, p.note, *(a.label for a in p.variables))
+    } | {p.variant for m in catalogue() for p in m.properties if not p.variant.startswith("RRR")}
+    assert texts - {""} - CATALOG.keys() == set()
 
 
 def test_translations_keep_the_inserted_values() -> None:

@@ -55,8 +55,8 @@ Chaque outil a un schéma JSON strict, est idempotent quand c'est possible, et �
 | `select_physics(kind, options)` | Chaleur, diffusion, réaction, réaction-diffusion | Doit référencer des grandeurs existantes |
 | `set_equation_terms(...)` / `set_reaction(...)` | Termes, réactions, lois de vitesse | Expressions analysées par la grammaire restreinte, analyse dimensionnelle |
 | `set_boundary_condition(selection, kind, values)` | Dirichlet, Neumann, Robin, partage, perte en surface | Cohérence avec la physique |
-| `set_parameter(name, value, unit, source, uncertainty?)` | Fixe une valeur | **`source` obligatoire** : `user` (dit par l'utilisateur), `material_db:<id>@version`, `dataset:<id>`, `assumption` (avec justification, affichée comme hypothèse), `illustrative` (bloque le statut au-delà d'« exploratoire ») |
-| `search_materials(query)` / `get_material(id)` | Lit la base de matériaux | Lecture seule |
+| `set_parameter(name, value, unit, source, uncertainty?)` | Fixe une valeur | **`source` obligatoire** : `user` (dit par l'utilisateur), `material_db` (référence `id@version/propriété`, recalculée), `dataset:<id>`, `assumption` (avec justification, affichée comme hypothèse), `illustrative` (bloque le statut au-delà d'« exploratoire ») |
+| `search_materials(query)` / `get_material(id)` / `material_values(id, at, law)` | Lit la base de matériaux ; rend des grandeurs ou des lois à recopier telles quelles | Lecture seule ; le serveur recalcule la valeur citée et refuse tout écart |
 | `estimate_run()` | Coût en crédits, durée estimée | |
 | `start_run()` | Met en file | **Confirmation explicite de l'utilisateur à chaque fois**, avec le coût |
 | `convergence_study()`, `uncertainty_study(params, n)`, `calibrate(param, dataset)` | Études de la phase 1 | Coût affiché, confirmation |

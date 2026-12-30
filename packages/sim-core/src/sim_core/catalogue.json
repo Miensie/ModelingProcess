@@ -1,0 +1,2907 @@
+[
+{
+ "id": "aluminium-6061-t6",
+ "version": 1,
+ "name": "Aluminium 6061-T6",
+ "category": "metal",
+ "description": "Alliage corroyé, état T6. Propriétés thermiques de 4 à 300 K.",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: 6061-T6 Aluminum (UNS A96061)",
+   "url": "https://trc.nist.gov/cryogenics/materials/6061%20Aluminum/6061_T6Aluminum_rev.htm",
+   "expression": "y1*10**(0.07918+log10(T/T1)*(1.0957+log10(T/T1)*(-0.07277+log10(T/T1)*(0.08084+log10(T/T1)*(0.02803+log10(T/T1)*(-0.09464+log10(T/T1)*(0.04179+log10(T/T1)*(-0.00571))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 0.5,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "NIST, Cryogenic Material Properties: 6061-T6 Aluminum (UNS A96061)",
+   "url": "https://trc.nist.gov/cryogenics/materials/6061%20Aluminum/6061_T6Aluminum_rev.htm",
+   "expression": "y1*10**(46.6467+log10(T/T1)*(-314.292+log10(T/T1)*(866.662+log10(T/T1)*(-1298.3+log10(T/T1)*(1162.27+log10(T/T1)*(-637.795+log10(T/T1)*(210.351+log10(T/T1)*(-38.3094+log10(T/T1)*(2.96344)))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "J/(kg*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 5,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "young",
+   "unit": "GPa",
+   "citation": "NIST, Cryogenic Material Properties: 6061-T6 Aluminum (UNS A96061)",
+   "url": "https://trc.nist.gov/cryogenics/materials/6061%20Aluminum/6061_T6Aluminum_rev.htm",
+   "expression": "y1*(77.71221+0.01030646*T/T1-0.00029241*(T/T1)**2+8.9936e-07*(T/T1)**3-1.0709e-09*(T/T1)**4)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "GPa"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 2,
+     "high": 295
+    }
+   ],
+   "uncertainty": 1,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "NIST, Cryogenic Material Properties: 6061-T6 Aluminum (UNS A96061)",
+   "url": "https://trc.nist.gov/cryogenics/materials/6061%20Aluminum/6061_T6Aluminum_rev.htm",
+   "expression": "(-3.0389e-06+1.75392e-07*T/T1-2.99463e-10*(T/T1)**2)/T1",
+   "parameters": {
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 18,
+     "high": 300
+    }
+   ],
+   "note": "Coefficient local (dL/dT)/L293, dérivé de l'allongement (L - L293)/L293 publié par le NIST."
+  },
+  {
+   "key": "density",
+   "unit": "lb/in**3",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 3.6.2.0(b1)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.098,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 3.6.2.0(b1)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.33,
+   "note": "Valeur à température ambiante."
+  }
+ ]
+},
+{
+ "id": "aluminium-2024-t3",
+ "version": 1,
+ "name": "Aluminium 2024-T3 (tôle)",
+ "category": "metal",
+ "properties": [
+  {
+   "key": "density",
+   "unit": "lb/in**3",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 3.2.3.0(b1)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.1,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 3.2.3.0(b1)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.33,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "young",
+   "unit": "ksi",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 3.2.3.0(b1)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 10500.0,
+   "note": "Valeur à température ambiante."
+  }
+ ]
+},
+{
+ "id": "aluminium-7075-t6",
+ "version": 1,
+ "name": "Aluminium 7075-T6 (tôle)",
+ "category": "metal",
+ "properties": [
+  {
+   "key": "density",
+   "unit": "lb/in**3",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 3.7.6.0(b1)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.101,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 3.7.6.0(b1)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.33,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "young",
+   "unit": "ksi",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 3.7.6.0(b1)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 10300.0,
+   "note": "Valeur à température ambiante."
+  }
+ ]
+},
+{
+ "id": "inox-304",
+ "version": 1,
+ "name": "Acier inoxydable 304 (basses températures)",
+ "category": "metal",
+ "description": "Propriétés de 4 à 300 K. Au-delà de 300 K, voir la fiche 304L ou 316L.",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: 304 Stainless (UNS S30400)",
+   "url": "https://trc.nist.gov/cryogenics/materials/304Stainless/304Stainless_rev.htm",
+   "expression": "y1*10**(-1.4087+log10(T/T1)*(1.3982+log10(T/T1)*(0.2543+log10(T/T1)*(-0.626+log10(T/T1)*(0.2334+log10(T/T1)*(0.4256+log10(T/T1)*(-0.4658+log10(T/T1)*(0.165+log10(T/T1)*(-0.0199)))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "NIST, Cryogenic Material Properties: 304 Stainless (UNS S30400)",
+   "url": "https://trc.nist.gov/cryogenics/materials/304Stainless/304Stainless_rev.htm",
+   "expression": "y1*10**(22.0061+log10(T/T1)*(-127.5528+log10(T/T1)*(303.647+log10(T/T1)*(-381.0098+log10(T/T1)*(274.0328+log10(T/T1)*(-112.9212+log10(T/T1)*(24.7593+log10(T/T1)*(-2.239153))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "J/(kg*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 5,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "young",
+   "unit": "GPa",
+   "citation": "NIST, Cryogenic Material Properties: 304 Stainless (UNS S30400)",
+   "url": "https://trc.nist.gov/cryogenics/materials/304Stainless/304Stainless_rev.htm",
+   "expression": "y1*(210.0593+0.1534883*T/T1-0.00161739*(T/T1)**2+5.11706e-06*(T/T1)**3-6.1546e-09*(T/T1)**4)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "GPa"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 57,
+     "high": 293.15
+    }
+   ],
+   "uncertainty": 1,
+   "note": "Ajustement publié par le NIST ; borne supérieure publiée : 293 K, soit 20 °C."
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "NIST, Cryogenic Material Properties: 304 Stainless (UNS S30400)",
+   "url": "https://trc.nist.gov/cryogenics/materials/304Stainless/304Stainless_rev.htm",
+   "expression": "(-3.9811e-06+1.85366e-07*T/T1-6.0783e-10*(T/T1)**2+6.8508e-13*(T/T1)**3)/T1",
+   "parameters": {
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 23,
+     "high": 300
+    }
+   ],
+   "note": "Coefficient local (dL/dT)/L293, dérivé de l'allongement (L - L293)/L293 publié par le NIST."
+  },
+  {
+   "key": "density",
+   "unit": "lb/in**3",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 2.7.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.286,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 2.7.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.27,
+   "note": "Valeur à température ambiante."
+  }
+ ]
+},
+{
+ "id": "inox-316",
+ "version": 1,
+ "name": "Acier inoxydable 316 (basses températures)",
+ "category": "metal",
+ "description": "Propriétés de 4 à 300 K. Au-delà de 300 K, voir la fiche 304L ou 316L.",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: 316 Stainless",
+   "url": "https://trc.nist.gov/cryogenics/materials/316Stainless/316Stainless_rev.htm",
+   "expression": "y1*10**(-1.4087+log10(T/T1)*(1.3982+log10(T/T1)*(0.2543+log10(T/T1)*(-0.626+log10(T/T1)*(0.2334+log10(T/T1)*(0.4256+log10(T/T1)*(-0.4658+log10(T/T1)*(0.165+log10(T/T1)*(-0.0199)))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "NIST, Cryogenic Material Properties: 316 Stainless",
+   "url": "https://trc.nist.gov/cryogenics/materials/316Stainless/316Stainless_rev.htm",
+   "expression": "y1*10**(-1879.464+log10(T/T1)*(3643.198+log10(T/T1)*(76.70125+log10(T/T1)*(-6176.028+log10(T/T1)*(7437.6247+log10(T/T1)*(-4305.7217+log10(T/T1)*(1382.4627+log10(T/T1)*(-237.22704+log10(T/T1)*(17.05262)))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "J/(kg*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 50,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "young",
+   "unit": "GPa",
+   "citation": "NIST, Cryogenic Material Properties: 316 Stainless",
+   "url": "https://trc.nist.gov/cryogenics/materials/316Stainless/316Stainless_rev.htm",
+   "expression": "y1*(207.9488+0.07394241*T/T1-0.00096272*(T/T1)**2+2.84556e-06*(T/T1)**3-3.2408e-09*(T/T1)**4)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "GPa"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 50,
+     "high": 294
+    }
+   ],
+   "uncertainty": 1,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "NIST, Cryogenic Material Properties: 316 Stainless",
+   "url": "https://trc.nist.gov/cryogenics/materials/316Stainless/316Stainless_rev.htm",
+   "expression": "(-3.9811e-06+1.85366e-07*T/T1-6.0783e-10*(T/T1)**2+6.8508e-13*(T/T1)**3)/T1",
+   "parameters": {
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 23,
+     "high": 300
+    }
+   ],
+   "note": "Coefficient local (dL/dT)/L293, dérivé de l'allongement (L - L293)/L293 publié par le NIST."
+  },
+  {
+   "key": "density",
+   "unit": "lb/in**3",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 2.7.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.286,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 2.7.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.27,
+   "note": "Valeur à température ambiante."
+  }
+ ]
+},
+{
+ "id": "inox-304l",
+ "version": 1,
+ "name": "Acier inoxydable 304L (300 à 1700 K)",
+ "category": "metal",
+ "composition": "72 % Fe, 19 % Cr, 9 % Ni",
+ "description": "État solide, de l'ambiante à 1700 K.",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(cm*K)",
+   "citation": "C. S. Kim, Thermophysical Properties of Stainless Steels, ANL-75-55, Argonne National Laboratory, 1975, Eq. (28)",
+   "url": "https://www.osti.gov/servlets/purl/4152287",
+   "expression": "y1*(0.08116+0.0001618*T/T1)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(cm*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 298.15,
+     "high": 1700
+    }
+   ],
+   "note": "À l'ambiante, environ 15 % sous la valeur du NIST pour le 304 (fiche basses températures)."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "cal/(g*K)",
+   "citation": "C. S. Kim, Thermophysical Properties of Stainless Steels, ANL-75-55, Argonne National Laboratory, 1975, Eq. (5)",
+   "url": "https://www.osti.gov/servlets/purl/4152287",
+   "expression": "y1*(0.1122+3.222e-05*T/T1)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "cal/(g*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 298.15,
+     "high": 1700
+    }
+   ]
+  },
+  {
+   "key": "density",
+   "unit": "g/cm**3",
+   "citation": "C. S. Kim, Thermophysical Properties of Stainless Steels, ANL-75-55, Argonne National Laboratory, 1975, Eq. (16)",
+   "url": "https://www.osti.gov/servlets/purl/4152287",
+   "expression": "y1*(7.9841-0.00026506*T/T1-1.158e-07*(T/T1)**2)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "g/cm**3"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 298.15,
+     "high": 1700
+    }
+   ]
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "C. S. Kim, Thermophysical Properties of Stainless Steels, ANL-75-55, Argonne National Laboratory, 1975, Eq. (22)",
+   "url": "https://www.osti.gov/servlets/purl/4152287",
+   "expression": "y1*(1.2632e-05+4.8544e-09*T/T1+7.2376e-13*(T/T1)**2)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "1/K"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 298.15,
+     "high": 1700
+    }
+   ],
+   "note": "Coefficient moyen depuis 298,15 K. Le tableau 7 de la source est décalé de 100 K par rapport à cette équation ; la masse volumique de la source confirme l'équation."
+  }
+ ]
+},
+{
+ "id": "inox-316l",
+ "version": 1,
+ "name": "Acier inoxydable 316L (300 à 1700 K)",
+ "category": "metal",
+ "composition": "69 % Fe, 17 % Cr, 12 % Ni, 2 % Mo",
+ "description": "État solide, de l'ambiante à 1700 K.",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(cm*K)",
+   "citation": "C. S. Kim, Thermophysical Properties of Stainless Steels, ANL-75-55, Argonne National Laboratory, 1975, Eq. (30)",
+   "url": "https://www.osti.gov/servlets/purl/4152287",
+   "expression": "y1*(0.09248+0.0001571*T/T1)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(cm*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 298.15,
+     "high": 1700
+    }
+   ]
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "cal/(g*K)",
+   "citation": "C. S. Kim, Thermophysical Properties of Stainless Steels, ANL-75-55, Argonne National Laboratory, 1975, Eq. (7)",
+   "url": "https://www.osti.gov/servlets/purl/4152287",
+   "expression": "y1*(0.1097+3.174e-05*T/T1)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "cal/(g*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 298.15,
+     "high": 1700
+    }
+   ]
+  },
+  {
+   "key": "density",
+   "unit": "g/cm**3",
+   "citation": "C. S. Kim, Thermophysical Properties of Stainless Steels, ANL-75-55, Argonne National Laboratory, 1975, Eq. (18)",
+   "url": "https://www.osti.gov/servlets/purl/4152287",
+   "expression": "y1*(8.0842-0.00042086*T/T1-3.8942e-08*(T/T1)**2)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "g/cm**3"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 298.15,
+     "high": 1700
+    }
+   ]
+  }
+ ]
+},
+{
+ "id": "acier-1025",
+ "version": 1,
+ "name": "Acier au carbone AISI 1025",
+ "category": "metal",
+ "properties": [
+  {
+   "key": "density",
+   "unit": "lb/in**3",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 2.2.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.284,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 2.2.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.32,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "young",
+   "unit": "ksi",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 2.2.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 29000.0,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "Btu/(lb*delta_degF)",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 2.2.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.116,
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 323.15,
+     "high": 373.15
+    }
+   ],
+   "note": "Valeur de 122 à 212 °F."
+  },
+  {
+   "key": "conductivity",
+   "unit": "Btu/(hour*ft*delta_degF)",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 2.2.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 30.0,
+   "note": "Valeur à 0 °C (32 °F)."
+  }
+ ]
+},
+{
+ "id": "cuivre-ofhc",
+ "version": 1,
+ "name": "Cuivre OFHC",
+ "category": "metal",
+ "composition": "Cu ≥ 99,95 %",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: OFHC Copper (UNS C10100/C10200)",
+   "url": "https://trc.nist.gov/cryogenics/materials/OFHC%20Copper/OFHC_Copper_rev1.htm",
+   "variant": "RRR 100",
+   "expression": "y1*10**((2.2154+sqrt(T/T1)*(-0.88068+sqrt(T/T1)*(0.29505+sqrt(T/T1)*(-0.04831+sqrt(T/T1)*(0.003207)))))/(1+sqrt(T/T1)*(-0.47461+sqrt(T/T1)*(0.13871+sqrt(T/T1)*(-0.02043+sqrt(T/T1)*(0.001281))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 1,
+   "note": "RRR : rapport des résistivités à 273 K et 4 K, mesure de la pureté du cuivre ; peu d'effet à l'ambiante."
+  },
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: OFHC Copper (UNS C10100/C10200)",
+   "url": "https://trc.nist.gov/cryogenics/materials/OFHC%20Copper/OFHC_Copper_rev1.htm",
+   "variant": "RRR 50",
+   "expression": "y1*10**((1.8743+sqrt(T/T1)*(-0.6018+sqrt(T/T1)*(0.26426+sqrt(T/T1)*(-0.051276+sqrt(T/T1)*(0.003723)))))/(1+sqrt(T/T1)*(-0.41538+sqrt(T/T1)*(0.13294+sqrt(T/T1)*(-0.0219+sqrt(T/T1)*(0.0014871))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "RRR : rapport des résistivités à 273 K et 4 K, mesure de la pureté du cuivre ; peu d'effet à l'ambiante."
+  },
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: OFHC Copper (UNS C10100/C10200)",
+   "url": "https://trc.nist.gov/cryogenics/materials/OFHC%20Copper/OFHC_Copper_rev1.htm",
+   "variant": "RRR 150",
+   "expression": "y1*10**((2.3797+sqrt(T/T1)*(-0.98615+sqrt(T/T1)*(0.30475+sqrt(T/T1)*(-0.046897+sqrt(T/T1)*(0.0029988)))))/(1+sqrt(T/T1)*(-0.4918+sqrt(T/T1)*(0.13942+sqrt(T/T1)*(-0.019713+sqrt(T/T1)*(0.0011969))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "RRR : rapport des résistivités à 273 K et 4 K, mesure de la pureté du cuivre ; peu d'effet à l'ambiante."
+  },
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: OFHC Copper (UNS C10100/C10200)",
+   "url": "https://trc.nist.gov/cryogenics/materials/OFHC%20Copper/OFHC_Copper_rev1.htm",
+   "variant": "RRR 300",
+   "expression": "y1*10**((1.357+sqrt(T/T1)*(2.669+sqrt(T/T1)*(-0.6683+sqrt(T/T1)*(0.05773+sqrt(T/T1)*(0)))))/(1+sqrt(T/T1)*(0.3981+sqrt(T/T1)*(-0.1346+sqrt(T/T1)*(0.01342+sqrt(T/T1)*(0.0002147))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 1,
+   "note": "RRR : rapport des résistivités à 273 K et 4 K, mesure de la pureté du cuivre ; peu d'effet à l'ambiante."
+  },
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: OFHC Copper (UNS C10100/C10200)",
+   "url": "https://trc.nist.gov/cryogenics/materials/OFHC%20Copper/OFHC_Copper_rev1.htm",
+   "variant": "RRR 500",
+   "expression": "y1*10**((2.8075+sqrt(T/T1)*(-1.2777+sqrt(T/T1)*(0.36444+sqrt(T/T1)*(-0.051727+sqrt(T/T1)*(0.0030964)))))/(1+sqrt(T/T1)*(-0.54074+sqrt(T/T1)*(0.15362+sqrt(T/T1)*(-0.02105+sqrt(T/T1)*(0.0012226))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "RRR : rapport des résistivités à 273 K et 4 K, mesure de la pureté du cuivre ; peu d'effet à l'ambiante."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "NIST, Cryogenic Material Properties: OFHC Copper (UNS C10100/C10200)",
+   "url": "https://trc.nist.gov/cryogenics/materials/OFHC%20Copper/OFHC_Copper_rev1.htm",
+   "expression": "y1*10**(-1.91844+log10(T/T1)*(-0.15973+log10(T/T1)*(8.61013+log10(T/T1)*(-18.996+log10(T/T1)*(21.9661+log10(T/T1)*(-12.7328+log10(T/T1)*(3.54322+log10(T/T1)*(-0.3797))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "J/(kg*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 15,
+     "high": 300
+    }
+   ],
+   "uncertainty": 10,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "expansion",
+   "unit": "ppm/K",
+   "citation": "NIST, Cryogenic Material Properties: OFHC Copper (UNS C10100/C10200)",
+   "url": "https://trc.nist.gov/cryogenics/materials/OFHC%20Copper/OFHC_Copper_rev1.htm",
+   "expression": "y1*10**(-17.9081289+log10(T/T1)*(67.131914+log10(T/T1)*(-118.809316+log10(T/T1)*(109.9845997+log10(T/T1)*(-53.8696089+log10(T/T1)*(13.30247491+log10(T/T1)*(-1.30843441)))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "ppm/K"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 50,
+     "high": 300
+    }
+   ],
+   "uncertainty": 10,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "density",
+   "unit": "kg/m**3",
+   "citation": "N. J. Simon, E. S. Drexler, R. P. Reed, Properties of Copper and Copper Alloys at Cryogenic Temperatures, NIST Monograph 177, 1992, Table 1.1",
+   "url": "https://nvlpubs.nist.gov/nistpubs/Legacy/MONO/nistmonograph177.pdf",
+   "value": 8940.0,
+   "note": "Valeur à 293 K."
+  }
+ ]
+},
+{
+ "id": "ti-6al-4v",
+ "version": 1,
+ "name": "Titane Ti-6Al-4V",
+ "category": "metal",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: Ti-6Al-4V (UNS R56400)",
+   "url": "https://trc.nist.gov/cryogenics/materials/Ti6Al4V/Ti6Al4V_rev.htm",
+   "expression": "y1*10**(-5107.8774+log10(T/T1)*(19240.422+log10(T/T1)*(-30789.064+log10(T/T1)*(27134.756+log10(T/T1)*(-14226.379+log10(T/T1)*(4438.2154+log10(T/T1)*(-763.07767+log10(T/T1)*(55.796592))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 23,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "NIST, Cryogenic Material Properties: Ti-6Al-4V (UNS R56400)",
+   "url": "https://trc.nist.gov/cryogenics/materials/Ti6Al4V/Ti6Al4V_rev.htm",
+   "expression": "(-2.14e-06+9.614e-08*T/T1-2.1333e-10*(T/T1)**2)/T1",
+   "parameters": {
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 24,
+     "high": 300
+    }
+   ],
+   "note": "Coefficient local (dL/dT)/L293, dérivé de l'allongement (L - L293)/L293 publié par le NIST."
+  },
+  {
+   "key": "density",
+   "unit": "lb/in**3",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 5.4.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.16,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 5.4.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.31,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "young",
+   "unit": "ksi",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 5.4.1.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 16000.0,
+   "note": "Valeur à température ambiante."
+  }
+ ]
+},
+{
+ "id": "inconel-718",
+ "version": 1,
+ "name": "Inconel 718",
+ "category": "metal",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: Inconel 718 (UNS N07718)",
+   "url": "https://trc.nist.gov/cryogenics/materials/Iconel%20718/Inconel718_rev.htm",
+   "expression": "y1*10**(-8.28921+log10(T/T1)*(39.447+log10(T/T1)*(-83.4353+log10(T/T1)*(98.169+log10(T/T1)*(-67.2088+log10(T/T1)*(26.7082+log10(T/T1)*(-5.7205+log10(T/T1)*(0.51115))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 6,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "NIST, Cryogenic Material Properties: Inconel 718 (UNS N07718)",
+   "url": "https://trc.nist.gov/cryogenics/materials/Iconel%20718/Inconel718_rev.htm",
+   "expression": "(-2.12e-06+1.0994e-07*T/T1-2.0646e-10*(T/T1)**2)/T1",
+   "parameters": {
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 20,
+     "high": 300
+    }
+   ],
+   "note": "Coefficient local (dL/dT)/L293, dérivé de l'allongement (L - L293)/L293 publié par le NIST."
+  },
+  {
+   "key": "density",
+   "unit": "lb/in**3",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 6.3.5.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.297,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 6.3.5.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 0.29,
+   "note": "Valeur à température ambiante."
+  },
+  {
+   "key": "young",
+   "unit": "ksi",
+   "citation": "MIL-HDBK-5J, Metallic Materials and Elements for Aerospace Vehicle Structures, 2003, Table 6.3.5.0(b)",
+   "url": "http://everyspec.com/MIL-HDBK/MIL-HDBK-0001-0099/download.php?spec=MIL_HDBK_5J.139.pdf",
+   "value": 29400.0,
+   "note": "Valeur à température ambiante."
+  }
+ ]
+},
+{
+ "id": "alumine-frittee",
+ "version": 1,
+ "name": "Alumine frittée (Al2O3)",
+ "category": "ceramic",
+ "composition": "Al2O3 ≥ 99,5 %, densité ≥ 98 % de la théorique, grains de 5 µm",
+ "properties": [
+  {
+   "key": "density",
+   "unit": "g/cm**3",
+   "citation": "R. G. Munro, Evaluated Material Properties for a Sintered alpha-Al2O3, J. Am. Ceram. Soc. 80, 1919-1928 (1997); NIST SRD 150",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdaos",
+   "points": [
+    [
+     293.15,
+     3.984
+    ],
+    [
+     773.15,
+     3.943
+    ],
+    [
+     1273.15,
+     3.891
+    ],
+    [
+     1473.15,
+     3.868
+    ],
+    [
+     1673.15,
+     3.845
+    ],
+    [
+     1773.15,
+     3.834
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 0.05
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "R. G. Munro, Evaluated Material Properties for a Sintered alpha-Al2O3, J. Am. Ceram. Soc. 80, 1919-1928 (1997); NIST SRD 150",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdaos",
+   "points": [
+    [
+     293.15,
+     755.0
+    ],
+    [
+     773.15,
+     1165.0
+    ],
+    [
+     1273.15,
+     1255.0
+    ],
+    [
+     1473.15,
+     1285.0
+    ],
+    [
+     1673.15,
+     1315.0
+    ],
+    [
+     1773.15,
+     1330.0
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 2
+  },
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "R. G. Munro, Evaluated Material Properties for a Sintered alpha-Al2O3, J. Am. Ceram. Soc. 80, 1919-1928 (1997); NIST SRD 150",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdaos",
+   "points": [
+    [
+     293.15,
+     33.0
+    ],
+    [
+     773.15,
+     11.4
+    ],
+    [
+     1273.15,
+     7.22
+    ],
+    [
+     1473.15,
+     6.67
+    ],
+    [
+     1673.15,
+     6.34
+    ],
+    [
+     1773.15,
+     6.23
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 6
+  },
+  {
+   "key": "young",
+   "unit": "GPa",
+   "citation": "R. G. Munro, Evaluated Material Properties for a Sintered alpha-Al2O3, J. Am. Ceram. Soc. 80, 1919-1928 (1997); NIST SRD 150",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdaos",
+   "points": [
+    [
+     293.15,
+     416.0
+    ],
+    [
+     773.15,
+     390.0
+    ],
+    [
+     1273.15,
+     364.0
+    ],
+    [
+     1473.15,
+     354.0
+    ],
+    [
+     1673.15,
+     343.0
+    ],
+    [
+     1773.15,
+     338.0
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 7
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "R. G. Munro, Evaluated Material Properties for a Sintered alpha-Al2O3, J. Am. Ceram. Soc. 80, 1919-1928 (1997); NIST SRD 150",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdaos",
+   "points": [
+    [
+     293.15,
+     0.231
+    ],
+    [
+     773.15,
+     0.237
+    ],
+    [
+     1273.15,
+     0.244
+    ],
+    [
+     1473.15,
+     0.247
+    ],
+    [
+     1673.15,
+     0.25
+    ],
+    [
+     1773.15,
+     0.252
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 0.5
+  },
+  {
+   "key": "expansion",
+   "unit": "ppm/K",
+   "citation": "R. G. Munro, Evaluated Material Properties for a Sintered alpha-Al2O3, J. Am. Ceram. Soc. 80, 1919-1928 (1997); NIST SRD 150",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdaos",
+   "points": [
+    [
+     293.15,
+     4.6
+    ],
+    [
+     773.15,
+     7.1
+    ],
+    [
+     1273.15,
+     8.1
+    ],
+    [
+     1473.15,
+     8.3
+    ],
+    [
+     1673.15,
+     8.5
+    ],
+    [
+     1773.15,
+     8.6
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 4,
+   "note": "Coefficient moyen depuis 0 °C."
+  }
+ ]
+},
+{
+ "id": "carbure-silicium-fritte",
+ "version": 1,
+ "name": "Carbure de silicium fritté (SiC)",
+ "category": "ceramic",
+ "composition": "SiC alpha, 0,4 % de bore, 0,5 % de carbone libre, grains de 6 µm",
+ "properties": [
+  {
+   "key": "density",
+   "unit": "g/cm**3",
+   "citation": "NIST Property Data Summaries, Sintered Silicon Carbide (SiC), NIST SRD 150, 2002",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdscs",
+   "points": [
+    [
+     293.15,
+     3.16
+    ],
+    [
+     773.15,
+     3.14
+    ],
+    [
+     1273.15,
+     3.11
+    ],
+    [
+     1473.15,
+     3.1
+    ],
+    [
+     1673.15,
+     3.09
+    ],
+    [
+     1773.15,
+     3.08
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 1
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "NIST Property Data Summaries, Sintered Silicon Carbide (SiC), NIST SRD 150, 2002",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdscs",
+   "points": [
+    [
+     293.15,
+     715.0
+    ],
+    [
+     773.15,
+     1086.0
+    ],
+    [
+     1273.15,
+     1240.0
+    ],
+    [
+     1473.15,
+     1282.0
+    ],
+    [
+     1673.15,
+     1318.0
+    ],
+    [
+     1773.15,
+     1336.0
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 5
+  },
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST Property Data Summaries, Sintered Silicon Carbide (SiC), NIST SRD 150, 2002",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdscs",
+   "points": [
+    [
+     293.15,
+     114.0
+    ],
+    [
+     773.15,
+     55.1
+    ],
+    [
+     1273.15,
+     35.7
+    ],
+    [
+     1473.15,
+     31.3
+    ],
+    [
+     1673.15,
+     27.8
+    ],
+    [
+     1773.15,
+     26.3
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 8
+  },
+  {
+   "key": "young",
+   "unit": "GPa",
+   "citation": "NIST Property Data Summaries, Sintered Silicon Carbide (SiC), NIST SRD 150, 2002",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdscs",
+   "points": [
+    [
+     293.15,
+     415.0
+    ],
+    [
+     773.15,
+     404.0
+    ],
+    [
+     1273.15,
+     392.0
+    ],
+    [
+     1473.15,
+     387.0
+    ],
+    [
+     1673.15,
+     383.0
+    ],
+    [
+     1773.15,
+     380.0
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 3
+  },
+  {
+   "key": "poisson",
+   "unit": "dimensionless",
+   "citation": "NIST Property Data Summaries, Sintered Silicon Carbide (SiC), NIST SRD 150, 2002",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdscs",
+   "points": [
+    [
+     293.15,
+     0.16
+    ],
+    [
+     773.15,
+     0.159
+    ],
+    [
+     1273.15,
+     0.157
+    ],
+    [
+     1473.15,
+     0.157
+    ],
+    [
+     1673.15,
+     0.156
+    ],
+    [
+     1773.15,
+     0.156
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 25
+  },
+  {
+   "key": "expansion",
+   "unit": "ppm/K",
+   "citation": "NIST Property Data Summaries, Sintered Silicon Carbide (SiC), NIST SRD 150, 2002",
+   "url": "https://srdata.nist.gov/CeramicDataPortal/Pds/Scdscs",
+   "points": [
+    [
+     293.15,
+     1.1
+    ],
+    [
+     773.15,
+     4.4
+    ],
+    [
+     1273.15,
+     5.0
+    ],
+    [
+     1473.15,
+     5.2
+    ],
+    [
+     1673.15,
+     5.4
+    ],
+    [
+     1773.15,
+     5.5
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 293.15,
+     "high": 1773.15
+    }
+   ],
+   "uncertainty": 10,
+   "note": "Coefficient moyen depuis 0 °C."
+  }
+ ]
+},
+{
+ "id": "ptfe",
+ "version": 1,
+ "name": "PTFE (Téflon)",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: Teflon",
+   "url": "https://trc.nist.gov/cryogenics/materials/Teflon/Teflon_rev.htm",
+   "expression": "y1*10**(2.738+log10(T/T1)*(-30.677+log10(T/T1)*(89.43+log10(T/T1)*(-136.99+log10(T/T1)*(124.69+log10(T/T1)*(-69.556+log10(T/T1)*(23.32+log10(T/T1)*(-4.3135+log10(T/T1)*(0.33829)))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 5,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "NIST, Cryogenic Material Properties: Teflon",
+   "url": "https://trc.nist.gov/cryogenics/materials/Teflon/Teflon_rev.htm",
+   "expression": "y1*10**(31.88256+log10(T/T1)*(-166.51949+log10(T/T1)*(352.01879+log10(T/T1)*(-393.44232+log10(T/T1)*(259.98072+log10(T/T1)*(-104.61429+log10(T/T1)*(24.99276+log10(T/T1)*(-3.20792+log10(T/T1)*(0.16503)))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "J/(kg*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 1.5,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "NIST, Cryogenic Material Properties: Teflon",
+   "url": "https://trc.nist.gov/cryogenics/materials/Teflon/Teflon_rev.htm",
+   "expression": "(-8.201e-06+1.2322e-06*T/T1-9.513e-09*(T/T1)**2+2.74e-11*(T/T1)**3)/T1",
+   "parameters": {
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "note": "Coefficient local (dL/dT)/L293, dérivé de l'allongement (L - L293)/L293 publié par le NIST."
+  }
+ ]
+},
+{
+ "id": "polyamide-nylon",
+ "version": 1,
+ "name": "Polyamide (Nylon)",
+ "category": "polymer",
+ "description": "Le NIST ne précise pas la nuance.",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: Polyamide (Nylon)",
+   "url": "https://trc.nist.gov/cryogenics/materials/Polyamide%20(Nylon)/PolyamideNylon_rev.htm",
+   "expression": "y1*10**(-2.6135+log10(T/T1)*(2.3239+log10(T/T1)*(-4.7586+log10(T/T1)*(7.1602+log10(T/T1)*(-4.9155+log10(T/T1)*(1.6324+log10(T/T1)*(-0.2507+log10(T/T1)*(0.0131))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "NIST, Cryogenic Material Properties: Polyamide (Nylon)",
+   "url": "https://trc.nist.gov/cryogenics/materials/Polyamide%20(Nylon)/PolyamideNylon_rev.htm",
+   "expression": "y1*10**(-5.2929+log10(T/T1)*(25.301+log10(T/T1)*(-54.874+log10(T/T1)*(71.061+log10(T/T1)*(-52.236+log10(T/T1)*(21.648+log10(T/T1)*(-4.7317+log10(T/T1)*(0.42518))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "J/(kg*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 4,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "NIST, Cryogenic Material Properties: Polyamide (Nylon)",
+   "url": "https://trc.nist.gov/cryogenics/materials/Polyamide%20(Nylon)/PolyamideNylon_rev.htm",
+   "expression": "(-1.561e-06+5.976e-07*T/T1-2.3844e-09*(T/T1)**2+4.724e-12*(T/T1)**3)/T1",
+   "parameters": {
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "note": "Coefficient local (dL/dT)/L293, dérivé de l'allongement (L - L293)/L293 publié par le NIST."
+  }
+ ]
+},
+{
+ "id": "g10-verre-epoxy",
+ "version": 1,
+ "name": "Verre-époxy G-10 CR",
+ "category": "composite",
+ "description": "Stratifié : les propriétés dépendent de la direction.",
+ "properties": [
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: G-10 CR (Fiberglass Epoxy)",
+   "url": "https://trc.nist.gov/cryogenics/materials/G-10%20CR%20Fiberglass%20Epoxy/G10CRFiberglassEpoxy_rev.htm",
+   "expression": "y1*10**(-4.1236+log10(T/T1)*(13.788+log10(T/T1)*(-26.068+log10(T/T1)*(26.272+log10(T/T1)*(-14.663+log10(T/T1)*(4.4954+log10(T/T1)*(-0.6905+log10(T/T1)*(0.0397))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 10,
+     "high": 300
+    }
+   ],
+   "uncertainty": 5,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données.",
+   "variant": "sens normal"
+  },
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "NIST, Cryogenic Material Properties: G-10 CR (Fiberglass Epoxy)",
+   "url": "https://trc.nist.gov/cryogenics/materials/G-10%20CR%20Fiberglass%20Epoxy/G10CRFiberglassEpoxy_rev.htm",
+   "expression": "y1*10**(-2.64827+log10(T/T1)*(8.80228+log10(T/T1)*(-24.8998+log10(T/T1)*(41.1625+log10(T/T1)*(-39.8754+log10(T/T1)*(23.1778+log10(T/T1)*(-7.95635+log10(T/T1)*(1.48806+log10(T/T1)*(-0.11701)))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 12,
+     "high": 300
+    }
+   ],
+   "uncertainty": 5,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données.",
+   "variant": "sens chaîne"
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "NIST, Cryogenic Material Properties: G-10 CR (Fiberglass Epoxy)",
+   "url": "https://trc.nist.gov/cryogenics/materials/G-10%20CR%20Fiberglass%20Epoxy/G10CRFiberglassEpoxy_rev.htm",
+   "expression": "y1*10**(-2.4083+log10(T/T1)*(7.6006+log10(T/T1)*(-8.2982+log10(T/T1)*(7.3301+log10(T/T1)*(-4.2386+log10(T/T1)*(1.4294+log10(T/T1)*(-0.24396+log10(T/T1)*(0.015236))))))))",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "J/(kg*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 4,
+     "high": 300
+    }
+   ],
+   "uncertainty": 2,
+   "note": "Ajustement publié par le NIST ; incertitude : écart de l'ajustement aux données."
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "NIST, Cryogenic Material Properties: G-10 CR (Fiberglass Epoxy)",
+   "url": "https://trc.nist.gov/cryogenics/materials/G-10%20CR%20Fiberglass%20Epoxy/G10CRFiberglassEpoxy_rev.htm",
+   "expression": "(4.455e-06+1.501e-07*T/T1-6.657e-11*(T/T1)**2)/T1",
+   "parameters": {
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 10,
+     "high": 300
+    }
+   ],
+   "note": "Coefficient local (dL/dT)/L293, dérivé de l'allongement (L - L293)/L293 publié par le NIST.",
+   "variant": "sens normal"
+  },
+  {
+   "key": "expansion",
+   "unit": "1/K",
+   "citation": "NIST, Cryogenic Material Properties: G-10 CR (Fiberglass Epoxy)",
+   "url": "https://trc.nist.gov/cryogenics/materials/G-10%20CR%20Fiberglass%20Epoxy/G10CRFiberglassEpoxy_rev.htm",
+   "expression": "(2.064e-06+6.144e-08*T/T1-9.678e-11*(T/T1)**2)/T1",
+   "parameters": {
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 12,
+     "high": 300
+    }
+   ],
+   "note": "Coefficient local (dL/dT)/L293, dérivé de l'allongement (L - L293)/L293 publié par le NIST.",
+   "variant": "sens chaîne"
+  }
+ ]
+},
+{
+ "id": "pebd",
+ "version": 1,
+ "name": "Polyéthylène basse densité (PEBD)",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 11.5,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 0,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 353.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 30,
+     "high": 2000,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "pebdl",
+ "version": 1,
+ "name": "Polyéthylène basse densité linéaire (PEBDL)",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 11.5,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 0,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 373.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 30,
+     "high": 2000,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "pehd",
+ "version": 1,
+ "name": "Polyéthylène haute densité (PEHD)",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 14.5,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 1577,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 363.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 30,
+     "high": 2000,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "pp-homopolymere",
+ "version": 1,
+ "name": "Polypropylène homopolymère",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 13.1,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 1577,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 393.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 30,
+     "high": 2000,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "pp-random",
+ "version": 1,
+ "name": "Polypropylène copolymère statistique",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 13.1,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 1577,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 393.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 30,
+     "high": 2000,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "pp-caoutchouc",
+ "version": 1,
+ "name": "Polypropylène copolymère caoutchouc",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 11.5,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 0,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 373.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 30,
+     "high": 2000,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "ps",
+ "version": 1,
+ "name": "Polystyrène cristal (PS)",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": -1,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 0,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 343.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 104,
+     "high": 647,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "ps-choc",
+ "version": 1,
+ "name": "Polystyrène choc (HIPS)",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 1.0,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 0,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 343.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 104,
+     "high": 430,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "sbs",
+ "version": 1,
+ "name": "Styrène-butadiène-styrène (SBS)",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 10.5,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 0,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 343.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 84,
+     "high": 689,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "pen",
+ "version": 1,
+ "name": "Polyéthylène naphtalate (PEN)",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 5.0,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 1577,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 448.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 32,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "pa-66",
+ "version": 1,
+ "name": "Polyamide 6,6",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 2.0,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 0,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 373.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 32,
+     "high": 587,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "pvc-rigide",
+ "version": 1,
+ "name": "PVC rigide",
+ "category": "polymer",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": -1,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 0,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 343.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 225,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "pet",
+ "version": 1,
+ "name": "Polyéthylène téréphtalate (PET)",
+ "category": "polymer",
+ "description": "La transition vitreuse est prise à 70 °C par la source.",
+ "properties": [
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "variant": "sous Tg",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 3.1,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 1577,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "high": 343.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 32,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  },
+  {
+   "key": "diffusivity",
+   "unit": "cm**2/s",
+   "citation": "Plastics Europe, Applicability of mathematical modelling for the estimation of specific migration of substances from plastics, Eq. (4) (Piringer, Baner, 2000)",
+   "url": "https://plasticseurope.org/wp-content/uploads/2021/11/20130719applicability_of_mathematical_modelling_for_the_estimation_of_specific_migration_of_substances.pdf",
+   "variant": "au-dessus de Tg",
+   "expression": "D1*exp(Ap-0.1351*(M/M1)**(2/3)+0.003*M/M1-(T0+tau)/T)",
+   "parameters": {
+    "D1": {
+     "value": 10000.0,
+     "unit": "cm**2/s"
+    },
+    "Ap": {
+     "value": 6.4,
+     "unit": "dimensionless"
+    },
+    "M1": {
+     "value": 1,
+     "unit": "g/mol"
+    },
+    "T0": {
+     "value": 10454,
+     "unit": "K"
+    },
+    "tau": {
+     "value": 1577,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 343.15,
+     "high": 448.15
+    },
+    {
+     "name": "M",
+     "unit": "g/mol",
+     "low": 32,
+     "label": "Masse molaire du migrant"
+    }
+   ],
+   "note": "Borne supérieure D* de Piringer : surestime la migration (pire cas). Migrant organique à moins de 1 % en masse."
+  }
+ ]
+},
+{
+ "id": "eau-liquide",
+ "version": 1,
+ "name": "Eau liquide",
+ "category": "liquid",
+ "composition": "H2O pure, sans air dissous",
+ "properties": [
+  {
+   "key": "density",
+   "unit": "kg/m**3",
+   "citation": "J. Pátek, J. Hrubý, J. Klomfar, M. Součková, A. H. Harvey, Reference Correlations for Thermophysical Properties of Liquid Water at 0.1 MPa, J. Phys. Chem. Ref. Data 38, 21 (2009), Eq. (3)",
+   "url": "https://www.nist.gov/document/jpcrd38200921ppdf",
+   "points": [
+    [
+     273.15,
+     999.8424
+    ],
+    [
+     283.15,
+     999.7019
+    ],
+    [
+     293.15,
+     998.2065
+    ],
+    [
+     303.15,
+     995.6488
+    ],
+    [
+     313.15,
+     992.2158
+    ],
+    [
+     323.15,
+     988.0345
+    ],
+    [
+     333.15,
+     983.1953
+    ],
+    [
+     343.15,
+     977.764
+    ],
+    [
+     353.15,
+     971.7898
+    ],
+    [
+     363.15,
+     965.309
+    ],
+    [
+     373.15,
+     958.3484
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 273.15,
+     "high": 372.75
+    }
+   ],
+   "note": "Calculée tous les 10 K par l'équation de l'article, à 0,1 MPa ; écart d'interpolation inférieur à 0,05 %."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "J. Pátek, J. Hrubý, J. Klomfar, M. Součková, A. H. Harvey, Reference Correlations for Thermophysical Properties of Liquid Water at 0.1 MPa, J. Phys. Chem. Ref. Data 38, 21 (2009), Eq. (2)",
+   "url": "https://www.nist.gov/document/jpcrd38200921ppdf",
+   "points": [
+    [
+     273.15,
+     4219.318
+    ],
+    [
+     283.15,
+     4195.142
+    ],
+    [
+     293.15,
+     4184.189
+    ],
+    [
+     303.15,
+     4179.899
+    ],
+    [
+     313.15,
+     4179.356
+    ],
+    [
+     323.15,
+     4181.226
+    ],
+    [
+     333.15,
+     4184.898
+    ],
+    [
+     343.15,
+     4190.123
+    ],
+    [
+     353.15,
+     4196.86
+    ],
+    [
+     363.15,
+     4205.228
+    ],
+    [
+     373.15,
+     4215.567
+    ]
+   ],
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 273.15,
+     "high": 372.75
+    }
+   ],
+   "note": "Calculée tous les 10 K par l'équation de l'article, à 0,1 MPa ; écart d'interpolation inférieur à 0,05 %."
+  },
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "J. Pátek, J. Hrubý, J. Klomfar, M. Součková, A. H. Harvey, Reference Correlations for Thermophysical Properties of Liquid Water at 0.1 MPa, J. Phys. Chem. Ref. Data 38, 21 (2009), Eq. (9)",
+   "url": "https://www.nist.gov/document/jpcrd38200921ppdf",
+   "expression": "y1*(0.80201*(T/T0)**-0.32-0.25992*(T/T0)**-5.7+0.10024*(T/T0)**-12-0.032005*(T/T0)**-15)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "W/(m*K)"
+    },
+    "T0": {
+     "value": 300,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 273.15,
+     "high": 372.75
+    }
+   ],
+   "note": "Corrélation à 0,1 MPa ; l'IAPWS l'a légèrement révisée en 2011."
+  },
+  {
+   "key": "viscosity",
+   "unit": "uPa*s",
+   "citation": "J. Pátek, J. Hrubý, J. Klomfar, M. Součková, A. H. Harvey, Reference Correlations for Thermophysical Properties of Liquid Water at 0.1 MPa, J. Phys. Chem. Ref. Data 38, 21 (2009), Eq. (7)",
+   "url": "https://www.nist.gov/document/jpcrd38200921ppdf",
+   "expression": "y1*(280.68*(T/T0)**-1.9+511.45*(T/T0)**-7.7+61.131*(T/T0)**-19.6+0.45903*(T/T0)**-40)",
+   "parameters": {
+    "y1": {
+     "value": 1,
+     "unit": "uPa*s"
+    },
+    "T0": {
+     "value": 300,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 273.15,
+     "high": 372.75
+    }
+   ],
+   "uncertainty": 1,
+   "note": "Corrélation à 0,1 MPa, utilisable jusqu'à 0,3 MPa."
+  }
+ ]
+},
+{
+ "id": "air-sec",
+ "version": 1,
+ "name": "Air sec",
+ "category": "gas",
+ "properties": [
+  {
+   "key": "density",
+   "unit": "kg/m**3",
+   "citation": "U.S. Standard Atmosphere, 1976, NOAA/NASA/USAF",
+   "url": "https://ntrs.nasa.gov/citations/19770009539",
+   "expression": "p*M/(R*T)",
+   "parameters": {
+    "M": {
+     "value": 28.9644,
+     "unit": "g/mol"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 200,
+     "high": 320
+    },
+    {
+     "name": "p",
+     "unit": "Pa",
+     "low": 1000,
+     "high": 110000,
+     "default": 101325,
+     "label": "Pression"
+    }
+   ],
+   "note": "Gaz parfait, M = 28,9644 g/mol."
+  },
+  {
+   "key": "heat_capacity",
+   "unit": "J/(kg*K)",
+   "citation": "U.S. Standard Atmosphere, 1976, NOAA/NASA/USAF, Table 2",
+   "url": "https://ntrs.nasa.gov/citations/19770009539",
+   "expression": "gamma/(gamma-1)*R/M",
+   "parameters": {
+    "gamma": {
+     "value": 1.4,
+     "unit": "dimensionless"
+    },
+    "M": {
+     "value": 28.9644,
+     "unit": "g/mol"
+    }
+   },
+   "note": "Gaz parfait, gamma = 1,40."
+  },
+  {
+   "key": "conductivity",
+   "unit": "W/(m*K)",
+   "citation": "U.S. Standard Atmosphere, 1976, NOAA/NASA/USAF, Eq. (53)",
+   "url": "https://ntrs.nasa.gov/citations/19770009539",
+   "expression": "k1*(T/T1)**1.5/(T/T1+245.4*10**(-12*T1/T))",
+   "parameters": {
+    "k1": {
+     "value": 0.00264638,
+     "unit": "W/(m*K)"
+    },
+    "T1": {
+     "value": 1,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 200,
+     "high": 320
+    }
+   ],
+   "note": "Domaine limité aux températures atmosphériques ; l'équation perd sa validité aux températures extrêmes."
+  },
+  {
+   "key": "viscosity",
+   "unit": "Pa*s",
+   "citation": "U.S. Standard Atmosphere, 1976, NOAA/NASA/USAF, Eq. (51)",
+   "url": "https://ntrs.nasa.gov/citations/19770009539",
+   "expression": "b*T**1.5/(T+S)",
+   "parameters": {
+    "b": {
+     "value": 1.458e-06,
+     "unit": "kg/(s*m*K**0.5)"
+    },
+    "S": {
+     "value": 110.4,
+     "unit": "K"
+    }
+   },
+   "variables": [
+    {
+     "name": "T",
+     "unit": "K",
+     "low": 200,
+     "high": 320
+    }
+   ],
+   "note": "Domaine limité aux températures atmosphériques ; l'équation perd sa validité aux températures extrêmes."
+  }
+ ]
+}
+]

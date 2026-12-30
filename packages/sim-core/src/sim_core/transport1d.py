@@ -15,6 +15,7 @@ la concentration reste dans l'unité déclarée par le modèle.
 """
 
 import hashlib
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -24,9 +25,18 @@ from scipy.integrate import solve_ivp
 from scipy.sparse import diags, lil_matrix
 
 from sim_core import __version__
-from sim_core.contract import UNITS, FloatArray, RunResult, SolverStats
+from sim_core.contract import UNITS, DomainWarning, FloatArray, RunResult, SolverStats
 from sim_core.solver import ParameterError
-from sim_core.spec import Boundary, Diffusion1D, Heat1D, Law, MassBoundary, ModelSpec, Quantity
+from sim_core.spec import (
+    Boundary,
+    Diffusion1D,
+    Heat1D,
+    Law,
+    MassBoundary,
+    ModelSpec,
+    Quantity,
+    sourced,
+)
 
 _M = {"slab": 0, "cylinder": 1, "sphere": 2}
 Fn = Callable[[FloatArray], FloatArray]
@@ -419,6 +429,23 @@ def _fingerprint(spec: ModelSpec, refine: int) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
+def _validity_warnings(spec: ModelSpec, reached: tuple[float, float]) -> tuple[DomainWarning, ...]:
+    """Lois utilisées hors du domaine de validité de leur source (fiche de matériau)."""
+    found = []
+    for path, law in sourced(spec):
+        if not isinstance(law, Law) or "T" not in law.valid:
+            continue
+        low, high = law.valid["T"]
+        lo, hi = -math.inf if low is None else low, math.inf if high is None else high
+        if reached[0] < lo - 1e-6 or reached[1] > hi + 1e-6:
+            msg = (
+                f"{path} : la température ([{reached[0]:g}, {reached[1]:g}] K) sort du domaine "
+                f"de la loi [{lo:g}, {hi:g}] K : résultat non garanti."
+            )
+            found.append(DomainWarning(path, msg))
+    return tuple(found)
+
+
 def simulate_1d(spec: ModelSpec, refine: int = 1) -> RunResult:
     """Résout une spécification ``heat1d`` ou ``diffusion1d``. ``refine`` multiplie le nombre
     de mailles de chaque couche (étude de convergence)."""
@@ -466,6 +493,10 @@ def simulate_1d(spec: ModelSpec, refine: int = 1) -> RunResult:
         key = f"{symbol} du milieu ({'intérieur' if name == 'inner' else 'extérieur'})"
         series[key], units[key] = values, unit
     steps, nfev, njev = r.stats
+    if isinstance(model, Heat1D):
+        reached = float(np.min(r.field)), float(np.max(r.field))
+    else:
+        reached = u.constants["T"], u.constants["T"]
     s = spec.study
     return RunResult(
         model_id=model.kind,
@@ -486,6 +517,7 @@ def simulate_1d(spec: ModelSpec, refine: int = 1) -> RunResult:
             rhs_evaluations=nfev,
             jacobian_evaluations=njev,
         ),
+        warnings=_validity_warnings(spec, reached),
         fingerprint=_fingerprint(spec, refine),
         position_m=r.positions,
         outputs={} if r.t_threshold is None else {"t_threshold": r.t_threshold},

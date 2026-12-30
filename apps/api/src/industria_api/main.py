@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from industria_api import auth, copilot, library, orgs, projects, studies
+from industria_api import auth, copilot, library, materials, orgs, projects, studies
 from industria_api.config import get_settings
 from industria_api.i18n import LOCALE, locale_from, tr, tr_any
 
@@ -22,6 +22,7 @@ app.include_router(auth.router)
 app.include_router(orgs.router)
 app.include_router(projects.router)
 app.include_router(library.router)
+app.include_router(materials.router)
 app.include_router(studies.router)
 app.include_router(copilot.router)
 

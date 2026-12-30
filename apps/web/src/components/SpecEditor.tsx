@@ -4,6 +4,7 @@
 // l'élément choisi à droite. Générique sur le JSON : le serveur reste l'arbitre de la validité.
 
 import { useState } from "react";
+import { MATERIAL_KEYS, MaterialPicker } from "@/components/MaterialPicker";
 import { parse } from "@/components/QuantityFields";
 import { Button, inputClass } from "@/components/ui";
 import { type Translator, useT } from "@/lib/i18n/client";
@@ -112,9 +113,10 @@ function branches(node: Json): [string | number, Json][] {
       ? (Object.entries(node) as [string, Json][])
       : [];
   return entries.filter(
-    ([, v]) =>
-      (isObj(v) && !isQuantity(v)) ||
-      (Array.isArray(v) && !isNumbers(v) && v.length > 0),
+    ([k, v]) =>
+      k !== "valid" && // domaine de validité d'une loi de fiche : recopié tel quel, pas saisi
+      ((isObj(v) && !isQuantity(v)) ||
+        (Array.isArray(v) && !isNumbers(v) && v.length > 0)),
   );
 }
 
@@ -126,6 +128,7 @@ export function SpecEditor({
   onChange: (spec: Obj) => void;
 }) {
   const [selected, setSelected] = useState<Path>([]);
+  const [filled, setFilled] = useState(0);
   const { t } = useT();
   // Une suppression peut rendre le chemin choisi invalide : on remonte alors à la racine.
   const node = (() => {
@@ -145,8 +148,19 @@ export function SpecEditor({
         <h3 className="font-semibold">
           {selected.length === 0 ? t("Étude") : label(selected[selected.length - 1], node, t)}
         </h3>
-        {/* key : les saisies repartent des valeurs de l'élément choisi. */}
-        <Properties key={selected.join("/")} node={node} path={selected} update={update} onSelect={setSelected} />
+        {isObj(node) && MATERIAL_KEYS.some((k) => k in node) && (
+          <MaterialPicker
+            key={selected.join("/")}
+            keys={MATERIAL_KEYS.filter((k) => k in node)}
+            laws={spec.kind !== "fem"}
+            onFill={(values) => {
+              update(selected, { ...node, ...(values as Obj) });
+              setFilled(filled + 1);
+            }}
+          />
+        )}
+        {/* key : les saisies repartent des valeurs de l'élément choisi, ou de la fiche. */}
+        <Properties key={`${selected.join("/")}#${filled}`} node={node} path={selected} update={update} onSelect={setSelected} />
       </section>
     </div>
   );
@@ -239,7 +253,7 @@ function Properties({
   if (!isObj(node)) return <p className="text-text-muted">{t("Rien à modifier ici.")}</p>;
   if (isQuantity(node)) return <QuantityEditor q={node} path={path} update={update} />;
   const fields = (Object.entries(node) as [string, Json][]).filter(
-    ([, v]) => !branches({ x: v }).length || isQuantity(v),
+    ([k, v]) => k !== "valid" && (!branches({ x: v }).length || isQuantity(v)),
   );
   if (fields.length === 0)
     return <p className="text-text-muted">{t("Choisissez un élément dans l'arbre.")}</p>;
@@ -269,7 +283,13 @@ function duplicate(item: Json): Json {
 }
 
 function QuantityEditor({ q, path, update }: { q: Obj; path: Path; update: (p: Path, v: Json) => void }) {
-  const set = (k: string, v: Json) => update(path, { ...q, [k]: v });
+  // Une valeur de fiche modifiée à la main n'est plus celle de la fiche : elle devient une saisie.
+  const set = (k: string, v: Json) =>
+    update(path, {
+      ...q,
+      ...(q.source === "material_db" && k !== "reference" && k !== "source" && { source: "user", reference: "" }),
+      [k]: v,
+    });
   const { t } = useT();
   return (
     <div className="grid gap-2 sm:grid-cols-[1fr_8rem]">

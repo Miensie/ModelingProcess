@@ -10,7 +10,7 @@ le worker si les rapports s'alourdissent (plusieurs runs, nombreuses courbes).
 import base64
 from datetime import UTC, datetime
 from html import escape
-from typing import Any, TypedDict, Unpack, cast
+from typing import Any, NotRequired, TypedDict, Unpack, cast
 
 import numpy as np
 import numpy.typing as npt
@@ -138,6 +138,7 @@ class Names(TypedDict):
     org: str
     confidence: str
     reasons: list[str]  # pourquoi ce statut de confiance
+    materials: NotRequired[list[list[str]]]  # grandeur, fiche, source d'origine, validité
 
 
 def _source(source: Source, reference: str) -> str:
@@ -166,6 +167,14 @@ def _meta(run: SimulationRun, model: str, names: Names) -> list[list[str]]:
         [tr("sim-core"), escape(run.sim_core_version or "—")],
         [tr("Empreinte"), _mono(run.fingerprint or "—")],
     ]
+
+
+def _materials(rows: list[list[str]]) -> str:
+    if not rows:
+        return ""
+    head = ["Grandeur", "Fiche", "Source d'origine", "Validité"]
+    cells = [[_mono(path), *map(escape, rest)] for path, *rest in rows]
+    return _table("Propriétés tirées de la base de matériaux", head, cells, "text")
 
 
 def _warnings(run: SimulationRun) -> str:
@@ -331,6 +340,7 @@ def build_html(
 {_warnings(run)}
 <h2>{tr("Entrées")}</h2>
 {_table("Paramètres" if spatial else "Paramètres et conditions initiales", INPUT_HEAD, values)}
+{_materials(names.get("materials", []))}
 <p>{horizon}{s["n_points"]} points.</p>
 <h2>{tr("Résultats")}</h2>
 {_table("Grandeurs calculées", ["Grandeur", "Valeur", "Unité"], computed) if computed else ""}
@@ -795,6 +805,7 @@ def build_spec_html(
 {"".join(f'<p class="mono">{escape(e)}</p>' for e in equations)}
 <h2>{tr("Entrées")}</h2>
 {_table("Grandeurs et sources", head, values)}
+{_materials(names.get("materials", []))}
 {_table("Géométrie, conditions, maillage et réglages", ["Élément", "Choix"], choices, "text")}
 <h2>{tr("Résultats")}</h2>
 {_table("Grandeurs calculées", ["Grandeur", "Valeur", "Unité"], outputs) if outputs else ""}

@@ -332,3 +332,80 @@ export type Conversation = ConversationSummary & {
     unsourced: string[];
   }[];
 };
+
+export type MaterialCategory = "metal" | "ceramic" | "polymer" | "composite" | "liquid" | "gas" | "other";
+
+export type MaterialSummary = {
+  id: string;
+  version: number;
+  name: string;
+  category: MaterialCategory;
+  composition: string;
+  own: boolean;
+  properties: string[];
+};
+
+/** Variable d'une propriété (T en K, pression, masse molaire…) et son domaine de validité. */
+export type MaterialAxis = {
+  name: string;
+  unit: string;
+  low: number | null;
+  high: number | null;
+  default: number | null;
+  label: string;
+};
+
+export type MaterialProperty = {
+  key: string;
+  variant: string;
+  label: string;
+  form: "value" | "expression" | "points";
+  unit: string;
+  value: number | null;
+  expression: string;
+  points: [number, number][];
+  parameters: Record<string, string>;
+  axes: MaterialAxis[];
+  uncertainty: number | null;
+  citation: string;
+  url: string;
+  note: string;
+  curve: [number, number][];
+  curve_unit: string;
+};
+
+/** Contenu saisi d'une fiche, avec les unités sous leur forme de calcul. */
+export type MaterialSheet = {
+  name: string;
+  category: MaterialCategory;
+  composition: string;
+  description: string;
+  properties: {
+    key: string;
+    variant: string;
+    unit: string;
+    value: number | null;
+    expression: string;
+    points: [number, number][];
+    parameters: Record<string, { value: number; unit: string }>;
+    variables: MaterialAxis[];
+    uncertainty: number | null;
+    citation: string;
+    url: string;
+    note: string;
+  }[];
+};
+
+export type Material = MaterialSummary & {
+  description: string;
+  sheet: MaterialSheet;
+  details: MaterialProperty[];
+};
+
+export type MaterialValue = {
+  key: string;
+  variant: string;
+  label: string;
+  value: { value?: number; unit: string; reference: string; [k: string]: unknown } | null;
+  problem: string | null;
+};

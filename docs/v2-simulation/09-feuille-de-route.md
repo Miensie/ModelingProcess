@@ -43,7 +43,7 @@ Demande du 2026-12-30 : terminer le contenu avant de revenir au déploiement. É
 |---|---|---|
 | 1. AI Modeling Studio | description → étude exécutable, questions, hypothèses, valeurs jamais inventées | banc d'essai élargi |
 | 2. Geometry Studio | 2D/3D, 5 primitives, booléens, import STEP, sélections, vue 3D | éditeur graphique, dimensions variables, assemblage guidé |
-| 3. Matériaux | valeurs sourcées dans chaque étude | base de données, versions, domaines de validité, matériaux personnels |
+| 3. Matériaux | catalogue public sourcé, versions, domaines de validité, lois en température, fiches d'organisation ([14](14-materiaux.md)) | liquides, cinétiques et rhéologies publiques |
 | 4. Physics Studio | chaleur, diffusion et réaction-diffusion 1D, cinétique ; chaleur et thermoélasticité 2D/3D | sources et propriétés f(T) en 2D/3D, diffusion 2D/3D, viscoélasticité, fluides |
 | 5. Moteurs | SciPy, scikit-fem, Gmsh, runs isolés | FEniCSx, OpenFOAM ; études fréquentielles |
 | 6. Process Simulation | rien | tout le module |
@@ -57,7 +57,7 @@ Demande du 2026-12-30 : terminer le contenu avant de revenir au déploiement. É
 Ordre retenu ; chaque lot se termine par des tests scientifiques et une démonstration exécutée :
 
 1. ✔ Analyses (module 8).
-2. Base de matériaux (module 3), dont dépendent les lots suivants.
+2. ✔ Base de matériaux (module 3), dont dépendent les lots suivants.
 3. Physique 2D/3D : sources, propriétés f(T), diffusion, champs transitoires (module 4).
 4. Résultats : coupes, isosurfaces, sondes, animation, export VTK ; dimensions variables (modules 7 et 2).
 5. Éditeur de géométrie (module 2).

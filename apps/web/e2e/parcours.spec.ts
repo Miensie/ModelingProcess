@@ -517,3 +517,89 @@ test("analyses : les six types, du formulaire au résultat", async ({ browser },
   await finish("convergence");
   await expect(page.getByText(/Erreur estimée à .* sous la tolérance/)).toBeVisible();
 });
+
+test("matériaux : fiche publique, fiche de l'organisation, étude remplie et calculée", async ({ browser }, info) => {
+  const { page, email } = await signup(browser, "Mado", `${info.project.name}-${Date.now()}`);
+  const post = async (path: string, data: unknown) => {
+    const r = await page.request.post(`/api${path}`, { headers: HEADERS, data });
+    expect(r.ok(), `${path} : ${r.status()}`).toBe(true);
+    return r;
+  };
+  await post("/auth/login", { email, password: PASSWORD });
+  const shot = async (name: string) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+        message: `${name} : débordement sur téléphone`,
+      })
+      .toBeLessThanOrEqual(0);
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: join(process.env.E2E_SHOTS, `tel-${name}.png`), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: join(process.env.E2E_SHOTS, `${info.project.name}-${name}.png`), fullPage: true });
+  };
+
+  // Catalogue : recherche sans accent, valeur à 25 °C, source d'origine.
+  await page.goto("/materiaux");
+  await page.getByLabel("Rechercher").fill("eau liquide");
+  await expect(page.getByRole("status").filter({ hasText: /: 1$/ })).toBeVisible();
+  await page.getByLabel("Rechercher").fill("");
+  await expectAccessible(page, "liste des matériaux");
+  await shot("materiaux");
+  await page.goto("/materiaux/eau-liquide");
+  await page.getByLabel("Température [°C]").fill("25");
+  await page.getByRole("button", { name: "Calculer" }).click();
+  await expect(page.getByRole("row", { name: /Masse volumique/ })).toContainText("996,9");
+  await expect(page.locator("figure svg").first()).toBeVisible();
+  await expectAccessible(page, "fiche d'un matériau");
+  await shot("fiche");
+
+  // Fiche de l'organisation : table collée, erreur claire sans source, puis création.
+  await page.goto("/materiaux/nouveau");
+  await page.getByLabel("Nom du matériau").fill("Résine maison");
+  await page.getByLabel("Grandeur").selectOption("conductivity");
+  await page.getByLabel("Forme").selectOption("points");
+  await page.getByLabel("Table", { exact: true }).fill("293.15 ; 0,2\n373.15 ; 0,3");
+  await page.getByLabel("Source", { exact: true }).fill("Rapport d'essai 12");
+  await expectAccessible(page, "nouvelle fiche");
+  await shot("nouvelle-fiche");
+  await page.getByRole("button", { name: "Créer la fiche" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Résine maison" })).toBeVisible();
+  await page.getByRole("button", { name: "Modifier (nouvelle version)" }).click();
+  await page.getByRole("textbox", { name: "Composition" }).fill("époxy");
+  await page.getByRole("button", { name: "Enregistrer une nouvelle version" }).click();
+  await expect(page.getByText("version 2 · époxy")).toBeVisible();
+
+  // Étude 1D remplie avec les lois d'une fiche, puis calculée.
+  const project = await (await post("/projects", { name: "Matériaux", sector: "chemical" })).json();
+  const user = (value: number, unit: string) => ({ value, unit, source: "user" });
+  const spec = {
+    model: {
+      kind: "heat1d", geometry: "slab", size: user(10, "mm"),
+      conductivity: user(1, "W/(m*K)"), density: user(1000, "kg/m**3"), heat_capacity: user(1000, "J/(kg*K)"),
+      initial_temperature: user(600, "degC"),
+      inner: { kind: "symmetry" }, outer: { kind: "temperature", temperature: user(30, "degC") }, cells: 20,
+    },
+    study: { horizon: user(5, "s"), n_points: 5 },
+  };
+  const study = await (await post(`/projects/${project.id}/spec-studies`, { name: "Plaque", spec })).json();
+  await page.goto(`/etudes/${study.id}`);
+  await page.getByRole("navigation", { name: "Arbre du modèle" }).getByRole("button", { name: "Modèle", exact: true }).click();
+  await page.getByRole("button", { name: "Remplir depuis la base de matériaux" }).click();
+  await page.getByLabel("Matériau", { exact: true }).selectOption("inox-304l");
+  await page.getByLabel("Garder la variation avec la température (loi)").check();
+  await expectAccessible(page, "choix d'un matériau");
+  await shot("choix");
+  await page.getByRole("button", { name: "Remplir", exact: true }).click();
+  await expect(page.getByText(/Propriétés remplies depuis/)).toBeVisible();
+  await page.getByRole("button", { name: /Enregistrer la version/ }).click();
+  await expect(page.getByText(/version 2 du/)).toBeVisible();
+  const saved = await (await page.request.get(`/api/studies/${study.id}`)).json();
+  const law = saved.latest_version.spec.model.conductivity;
+  expect(law.source).toBe("material_db");
+  expect(law.valid.T).toEqual([298.15, 1700]);
+  await page.getByRole("button", { name: "Lancer le calcul" }).click();
+  await expect(page).toHaveURL(/\/runs\//);
+  await waitForRun(page);
+});

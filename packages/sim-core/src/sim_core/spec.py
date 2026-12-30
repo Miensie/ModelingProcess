@@ -30,7 +30,7 @@ class _Strict(BaseModel):
 
 class Source(StrEnum):
     USER = "user"  # donnée par l'utilisateur
-    MATERIAL_DB = "material_db"  # fiche de la base de matériaux (référence : id@version)
+    MATERIAL_DB = "material_db"  # fiche de la base de matériaux (sim_core.materials)
     DATASET = "dataset"  # identifiée sur des mesures importées (référence : id du jeu)
     ASSUMPTION = "assumption"  # hypothèse assumée (référence : justification)
     ILLUSTRATIVE = "illustrative"  # valeur de démonstration, jamais une donnée réelle
@@ -98,6 +98,11 @@ class Law(_Strict):
     parameters: dict[str, Quantity] = Field(default={}, max_length=20)
     source: Source  # source de la loi elle-même
     reference: str = Field(default="", max_length=500)
+    # Domaine de validité par variable d'état (T en K) ; en sortir donne un avertissement au run.
+    # Absent des données quand il est vide : les empreintes des études sans domaine ne changent pas.
+    valid: dict[str, tuple[float | None, float | None]] = Field(
+        default={}, max_length=10, exclude_if=lambda v: not v
+    )
 
     @model_validator(mode="after")
     def _check(self) -> Self:

@@ -21,6 +21,12 @@ the user gave you has source "user"; write it as the user wrote it, in the unit 
 them in your answer so the user can check them.
 - A value you derive from the user's (half a thickness, a radius from a diameter) has source \
 "assumption", with the calculation in "reference".
+- For a material property, look first in the material database (search_materials, then \
+material_values). Copy the returned quantity or law unchanged, including its "reference" and \
+"valid": the server recomputes it from the sheet and rejects any change. Take the conditions \
+(temperature, molar mass) from the user, and tell the user the sheet, the conditions and the \
+limits written in its note. If the exact grade is not there, say so: never present another \
+grade as the user's material.
 - When a needed value is missing, ask the user (at most 4 short questions, with the expected \
 unit), or propose an assumption named as such: source "assumption" with the justification in \
 "reference". Use "illustrative" only for demonstrations and say so: it caps the result at \
@@ -57,6 +63,14 @@ TOOLS = {
     "get_study": "Read a study: its versions (with the full spec for advanced studies).",
     "list_library_models": "List the validated models of the library (0D/steady models with "
     "parameters, assumptions and limits). Library studies are edited in the studio, not here.",
+    "search_materials": "Search the material database (public catalogue and the organisation's "
+    "own sheets) by name, grade or category; every word must match, an empty query lists all.",
+    "get_material": "Read a material sheet: each property with its form, validity range, "
+    "uncertainty, original source and note.",
+    "material_values": "Values of a sheet's properties, ready to paste in a spec with their "
+    "reference. at: conditions by axis name (T in K, the others in the unit of the axis). law: "
+    "true to get a temperature law where the sheet has one (1D heat and diffusion only, not "
+    "finite elements). A property outside its validity range comes back with a problem.",
     "spec_schema": "JSON schema of an advanced study spec. kind 'model' for 1D heat, 1D "
     "diffusion and kinetics (ModelSpec), 'fem' for 2D/3D finite elements (FemStudy). Read it "
     "before writing a spec.",

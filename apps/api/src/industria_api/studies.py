@@ -18,6 +18,7 @@ from sim_core.analysis import (
     problems,
 )
 from sim_core.contract import Model
+from sim_core.materials import check_quantity
 from sim_core.solver import MAX_POINTS, ParameterError, SolverSettings, ValidatedInputs, validate
 from sim_core.spec import (
     LibraryModelRef,
@@ -32,9 +33,9 @@ from sim_core.spec import (
 from sim_core.spec import Study as SpecStudy
 from sqlalchemy import func, select, text
 
-from industria_api import audit, report
+from industria_api import audit, materials, report
 from industria_api.config import get_settings
-from industria_api.deps import OrgContext, now, require
+from industria_api.deps import OrgContext, listed, now, require, unprocessable
 from industria_api.i18n import tr, tr_any
 from industria_api.library import ModelCard, card, get_model
 from industria_api.security import Permission
@@ -316,7 +317,11 @@ def _sources_of(v: StudyVersion) -> dict[str, dict[str, str]]:
 
 
 def _value_sources(
-    model: Model, body: VersionIn, inputs: ValidatedInputs, previous: StudyVersion | None
+    ctx: OrgContext,
+    model: Model,
+    body: VersionIn,
+    inputs: ValidatedInputs,
+    previous: StudyVersion | None,
 ) -> dict[str, dict[str, str]]:
     given = body.parameters | body.initial_state
     old = (previous.parameters | previous.initial_state) if previous else {}
@@ -342,7 +347,10 @@ def _value_sources(
             ref = f"valeur par défaut du modèle {model.id} v{model.version}"
             entry = {"source": Source.ASSUMPTION.value, "reference": ref}
         try:
-            Quantity.model_validate({"value": value, "unit": variables[name].unit, **entry})
+            q = Quantity.model_validate({"value": value, "unit": variables[name].unit, **entry})
+            if q.source is Source.MATERIAL_DB and name in body.sources:
+                if (problem := check_quantity(q, materials.lookup(ctx))) is not None:
+                    problems.append(f"{name} : {problem}")
         except ValidationError as e:
             problems.append(f"{name} : {e.errors()[0]['msg'].removeprefix('Value error, ')}")
         sources[name] = entry
@@ -361,7 +369,7 @@ def _new_version(
 ) -> StudyVersion:
     try:
         inputs = validate(model, body.parameters, body.initial_state)
-        sources = _value_sources(model, body, inputs, previous)
+        sources = _value_sources(ctx, model, body, inputs, previous)
     except ParameterError as e:
         raise _invalid(e) from e
     version = StudyVersion(
@@ -472,20 +480,7 @@ def _parse_spec(data: dict[str, Any]) -> Spec:
             return FemStudy.model_validate(data)
         return ModelSpec.model_validate(data)
     except ValidationError as e:
-        raise _unprocessable("Spécification invalide.", _listed(e, "spec")) from e
-
-
-def _listed(error: ValidationError, root: str) -> list[str]:
-    return [
-        f"{'.'.join(map(str, err['loc'])) or root} : {err['msg'].removeprefix('Value error, ')}"
-        for err in error.errors()[:20]
-    ]
-
-
-def _unprocessable(message: str, listed: list[str]) -> HTTPException:
-    return HTTPException(
-        status.HTTP_422_UNPROCESSABLE_CONTENT, {"message": message, "problems": listed}
-    )
+        raise unprocessable("Spécification invalide.", listed(e, "spec")) from e
 
 
 def _kind(spec: Spec) -> str:
@@ -526,6 +521,7 @@ def _spec_version(
 def create_spec_study(project_id: uuid.UUID, body: SpecStudyIn, ctx: Editor) -> StudyOut:
     _project(ctx, project_id)
     spec = _parse_spec(body.spec)
+    materials.check(ctx, spec)
     study = Study(
         organization_id=ctx.org_id,
         project_id=project_id,
@@ -562,6 +558,7 @@ def create_spec_version(study_id: uuid.UUID, body: SpecVersionIn, ctx: Editor) -
                 "problems": [f"une nouvelle version garde le type de l'étude ({study.model_id})"],
             },
         )
+    materials.check(ctx, spec)
     previous = _versions(ctx, study.id)[0]
     return _version_out(_spec_version(ctx, study, spec, previous.number + 1, body.comment))
 
@@ -576,7 +573,7 @@ def _scenario_spec(version: StudyVersion, overrides: dict[str, float]) -> Spec:
         except (ValueError, ValidationError) as e:
             bad.append(f"{path} : {str(e).splitlines()[0]}")
     if bad:
-        raise _unprocessable("Entrées invalides.", bad)
+        raise unprocessable("Entrées invalides.", bad)
     return spec
 
 
@@ -602,7 +599,7 @@ def create_scenario(version_id: uuid.UUID, body: ScenarioIn, ctx: Editor) -> Sce
     version = _version(ctx, version_id)
     _study(ctx, version.study_id)  # étude non supprimée
     if version.spec is not None and body.initial_state:
-        raise _unprocessable(
+        raise unprocessable(
             "Entrées invalides.",
             ["étude avancée : modifier les valeurs par leur chemin (overrides)"],
         )
@@ -654,9 +651,9 @@ def _checked_analysis(spec: Spec, data: dict[str, Any]) -> dict[str, Any]:
     try:
         analysis = ANALYSIS.validate_python(data)
     except ValidationError as e:
-        raise _unprocessable("Analyse invalide.", _listed(e, "analysis")) from e
-    if listed := problems(spec, analysis, _available(spec)):
-        raise _unprocessable("Analyse invalide.", listed)
+        raise unprocessable("Analyse invalide.", listed(e, "analysis")) from e
+    if found := problems(spec, analysis, _available(spec)):
+        raise unprocessable("Analyse invalide.", found)
     return ANALYSIS.dump_python(analysis, mode="json")  # type: ignore[no-any-return]
 
 
@@ -994,6 +991,9 @@ def export_run_report(run_id: uuid.UUID, ctx: Viewer) -> Response:
         "org": org.name,
         "confidence": confidence.label,
         "reasons": confidence.reasons,
+        "materials": (
+            materials.citations(ctx, _parse_spec(r.inputs["spec"])) if "spec" in r.inputs else []
+        ),
     }
     if _advanced(r.model_id) or "analysis" in r.result:
         html = report.build_spec_html(r, _parse_spec(r.inputs["spec"]), **names)
