@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
+import { KINDS } from "@/components/analysis";
+import { AnalysisForm } from "@/components/AnalysisForm";
 import { CreditsNote } from "@/components/Credits";
 import { ModelSheet } from "@/components/ModelSheet";
 import { SpecEditor } from "@/components/SpecEditor";
@@ -31,6 +33,7 @@ import type {
   Scenario,
   LibraryStudy,
   StudyDetail,
+  StudyRun,
   Version,
 } from "@/lib/types";
 import { isLibraryStudy } from "@/lib/types";
@@ -83,6 +86,9 @@ export default function StudioPage() {
             version={latest}
             onCreated={scenarios.reload}
           />
+          <Panel title={t("Analyser l'étude")}>
+            <AnalysisForm versionId={latest.id} model={st.model} />
+          </Panel>
           <Panel title={t("Scénarios et runs")}>
             {scenarios.data.length === 0 ? (
               <p>{t("Aucun scénario. Créez-en un ci-dessus pour lancer une simulation.")}</p>
@@ -338,7 +344,9 @@ function ScenarioItem({
           <h3 className="font-semibold">{scenario.name}</h3>
           <p className="text-text-muted">
             {t("Version {n}", { n: number ?? "" })} ·{" "}
-            {changes.length === 0
+            {scenario.analysis
+              ? t(KINDS[scenario.analysis.kind].title)
+              : changes.length === 0
               ? t("paramètres de la version")
               : changes.map(([k, x]) => `${k} = ${fmt(x)}`).join(", ")}
           </p>
@@ -373,6 +381,32 @@ function ScenarioItem({
         </ul>
       )}
     </li>
+  );
+}
+
+/** Tous les calculs de l'étude, du plus récent au plus ancien. */
+function RunHistory({ studyId }: { studyId: string }) {
+  const { t, fmtDate } = useT();
+  const { data } = useResource<StudyRun[]>(`/studies/${studyId}/runs`);
+  if (!data) return null;
+  return (
+    <Panel title={t("Historique des calculs")}>
+      {data.length === 0 ? (
+        <p>{t("Aucun calcul lancé pour cette étude.")}</p>
+      ) : (
+        <ul className="flex flex-col gap-1">
+          {data.map((r) => (
+            <li key={r.id} className="flex flex-wrap gap-3">
+              <RunStatusBadge status={r.status} />
+              <Link href={`/runs/${r.id}`} className="text-primary underline">
+                {r.scenario_name} · {fmtDate(r.queued_at)}
+              </Link>
+              {r.analysis && <span className="text-text-muted">{t(KINDS[r.analysis].title)}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 
@@ -467,6 +501,20 @@ function AdvancedStudy({
         )}
       </div>
       <CreditsNote queue={study.model_id === "spec:fem" ? "heavy" : "fast"} />
+      <Panel title={t("Analyser l'étude")}>
+        <div className="flex flex-col gap-4">
+          {dirty && (
+            <p className="text-warning">
+              <span aria-hidden="true">⚠ </span>
+              {t("L'analyse porte sur la version {n} enregistrée, sans vos modifications en cours.", {
+                n: latest.number,
+              })}
+            </p>
+          )}
+          <AnalysisForm versionId={latest.id} model={null} />
+        </div>
+      </Panel>
+      <RunHistory studyId={study.id} />
     </div>
   );
 }

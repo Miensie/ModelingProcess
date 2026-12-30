@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { copilotModel } from "./copilot-model";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // Dossier où l'API dépose les e-mails (MAIL_OUTBOX), relatif à apps/web.
 const OUTBOX =
@@ -56,6 +56,21 @@ async function waitForRun(page: Page) {
   ).toContainText("Réussi", {
     timeout: 90_000,
   });
+}
+
+const HEADERS = { "X-Requested-With": "industria" };
+
+/** Compte vérifié, créé par l'API, et sa page (contexte de navigateur séparé). */
+async function signup(browser: Browser, who: string, stamp: string) {
+  const page = await (await browser.newContext()).newPage();
+  const email = `${who.toLowerCase()}-${stamp}@example.com`;
+  await page.request.post("/api/auth/signup", {
+    headers: HEADERS,
+    data: { name: who, email, password: PASSWORD, organization_name: `Labo ${who}` },
+  });
+  const token = new URLSearchParams((await linkFromOutbox(email, "Confirmez")).split("?")[1]).get("token");
+  await page.request.post("/api/auth/verify-email", { headers: HEADERS, data: { token, password: PASSWORD } });
+  return { page, email };
 }
 
 test("parcours complet : compte, étude, deux scénarios, comparaison, exports", async ({
@@ -194,9 +209,9 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
   ).toBeVisible();
   const tree = page.getByRole("navigation", { name: "Arbre du modèle" });
   await tree.getByRole("button", { name: "Espèces" }).click();
-  await page.getByRole("group", { name: "A" }).getByLabel("Valeur").fill("20");
-  await page.getByRole("group", { name: "A" }).getByLabel("Source").selectOption("user");
-  await expect(page.getByText(/Solde : [\d,]+ crédits/).locator("visible=true")).toBeVisible();
+  await page.getByRole("group", { name: "A", exact: true }).getByLabel("Valeur").fill("20");
+  await page.getByRole("group", { name: "A", exact: true }).getByLabel("Source").selectOption("user");
+  await expect(page.getByText(/Solde : [\d,]+ crédits/).locator("visible=true").first()).toBeVisible();
   await expectAccessible(page, "éditeur d'étude avancée");
   await page.getByRole("button", { name: "Enregistrer la version 2" }).click();
   await expect(page.getByText(/version 2 du/)).toBeVisible();
@@ -226,7 +241,8 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
   await page.getByRole("button", { name: "Lancer le calcul" }).click();
   await waitForRun(page);
   await expect(page.getByRole("img", { name: /Champ « Température »/ })).toBeVisible();
-  await expect(page.getByText(/^37,5 s$/)).toBeVisible();
+  // Cours : pas de 0,25 s ; ici le franchissement est interpolé dans le pas (37,36 s).
+  await expect(page.getByText(/^37,[2-5]\d* s$/)).toBeVisible();
   await expect(page.getByText(/crédit utilisé/).locator("visible=true")).toBeVisible();
   const [dossier] = await Promise.all([
     page.waitForEvent("download"),
@@ -339,24 +355,15 @@ test("un formulaire envoyé avant l'activation de la page ne met rien dans l'adr
 
 test("équipe : inviter, rejoindre, changer de rôle et d'organisation", async ({ browser }, info) => {
   const stamp = `${info.project.name}-${Date.now()}`;
-  const open = async (who: string) => {
-    const page = await (await browser.newContext()).newPage();
-    const email = `${who.toLowerCase()}-${stamp}@example.com`;
-    const headers = { "X-Requested-With": "industria" };
-    await page.request.post("/api/auth/signup", {
-      headers,
-      data: { name: who, email, password: PASSWORD, organization_name: `Labo ${who}` },
-    });
-    const token = new URLSearchParams((await linkFromOutbox(email, "Confirmez")).split("?")[1]).get("token");
-    await page.request.post("/api/auth/verify-email", { headers, data: { token, password: PASSWORD } });
-    return { page, email };
-  };
   const login = async (page: Page, email: string) => {
     await page.getByRole("textbox", { name: "Adresse e-mail" }).fill(email);
     await page.getByRole("textbox", { name: "Mot de passe" }).fill(PASSWORD);
     await page.getByRole("button", { name: "Se connecter" }).click();
   };
-  const [{ page: ada, email: adaEmail }, { page: bob, email: bobEmail }] = [await open("Ada"), await open("Bob")];
+  const [{ page: ada, email: adaEmail }, { page: bob, email: bobEmail }] = [
+    await signup(browser, "Ada", stamp),
+    await signup(browser, "Bob", stamp),
+  ];
 
   await ada.goto("/connexion");
   await login(ada, adaEmail);
@@ -403,4 +410,110 @@ test("équipe : inviter, rejoindre, changer de rôle et d'organisation", async (
   await bob.goto("/guide");
   await expect(bob.getByRole("heading", { name: "Guide de démarrage", level: 1 })).toBeVisible();
   await expectAccessible(bob, "guide");
+});
+
+test("analyses : les six types, du formulaire au résultat", async ({ browser }, info) => {
+  const { page, email } = await signup(browser, "Cleo", `${info.project.name}-${Date.now()}`);
+  const post = async (path: string, data: unknown) => {
+    const r = await page.request.post(`/api${path}`, { headers: HEADERS, data });
+    expect(r.ok(), `${path} : ${r.status()}`).toBe(true);
+    return r;
+  };
+  await post("/auth/login", { email, password: PASSWORD });
+  const project = await (await post("/projects", { name: "Analyses", sector: "chemical" })).json();
+  const templates = JSON.parse(
+    readFileSync(join(import.meta.dirname, "..", "src", "lib", "spec-templates.json"), "utf-8"),
+  ) as { id: string; spec: unknown }[];
+  const study = async (id: string) => {
+    const spec = templates.find((x) => x.id === id)!.spec;
+    const r = await post(`/projects/${project.id}/spec-studies`, { name: id, spec });
+    return `/etudes/${(await r.json()).id}`;
+  };
+  const kinetics = await study("cinetique");
+  const launch = page.getByRole("button", { name: "Lancer l'analyse" });
+  // page.goto : un seul formulaire dans la page, Next garde sinon les pages précédentes cachées.
+  const start = async (url: string, kind: string) => {
+    await page.goto(url);
+    await page.getByLabel("Type d'analyse").selectOption(kind);
+  };
+  const finish = async (kind: string) => {
+    await launch.click();
+    await expect(page).toHaveURL(/\/runs\//);
+    await waitForRun(page);
+    await expect(page.locator("figure svg").first()).toBeVisible();
+    await expectAccessible(page, `résultat, ${kind}`);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), {
+        message: `${kind} : débordement sur téléphone`,
+      })
+      .toBeLessThanOrEqual(0);
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: join(process.env.E2E_SHOTS, `tel-${kind}.png`), fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    if (process.env.E2E_SHOTS)
+      await page.screenshot({ path: join(process.env.E2E_SHOTS, `${info.project.name}-${kind}.png`), fullPage: true });
+  };
+  const factor = (n: number) => page.getByRole("group", { name: `Grandeur ${n}` });
+  const k1 = "model.reactions.0.rate.parameters.k1";
+  const k2 = "model.reactions.1.rate.parameters.k2";
+
+  // Balayage, puis estimation d'un point par la surface de réponse.
+  await start(kinetics, "design");
+  await expect(launch).toBeDisabled(); // aucune borne choisie à la place de l'utilisateur
+  await factor(1).getByLabel("Grandeur", { exact: true }).selectOption(k1);
+  await factor(1).getByRole("button", { name: "±20 %" }).click();
+  await expectAccessible(page, "formulaire d'analyse");
+  await finish("design");
+  await expect(page.getByRole("group", { name: "Estimer un point" })).toContainText("±");
+
+  await start(kinetics, "sensitivity");
+  await page.getByLabel(/^Méthode/).selectOption("sobol");
+  await page.getByLabel("Tirages de base").selectOption("32");
+  await factor(1).getByLabel("Grandeur", { exact: true }).selectOption(k1);
+  await factor(1).getByRole("button", { name: "±20 %" }).click();
+  await page.getByRole("button", { name: "Ajouter une grandeur" }).click();
+  await factor(2).getByLabel("Grandeur", { exact: true }).selectOption(k2);
+  await factor(2).getByRole("button", { name: "±20 %" }).click();
+  await finish("sensitivity");
+
+  await start(kinetics, "uncertainty");
+  await factor(1).getByLabel("Grandeur", { exact: true }).selectOption(k1);
+  await factor(1).getByLabel("Écart type").fill("0,0002");
+  await page.getByLabel("Nombre de tirages").fill("50");
+  await page.getByRole("button", { name: "Ajouter une limite" }).click();
+  await page.getByLabel("Valeur limite").fill("0,01");
+  await finish("uncertainty");
+  await expect(page.getByRole("table", { name: /Part des tirages/ })).toContainText("%");
+
+  // Durée qui donne le plus de B : ln(k1/k2)/(k1−k2) = 924,2 s exactement.
+  await start(kinetics, "optimization");
+  await factor(1).getByLabel("Grandeur", { exact: true }).selectOption("study.horizon");
+  await factor(1).getByLabel(/^De /).fill("200");
+  await factor(1).getByLabel(/^À /).fill("4000");
+  await page.getByLabel("Résultat 1", { exact: true }).selectOption("B");
+  await page.getByLabel("Sens de l'objectif 1").selectOption("max");
+  await page.getByLabel("Nombre maximal de calculs").fill("60");
+  await finish("optimization");
+  await expect(page.getByRole("table", { name: "Conditions" })).toContainText(/92[345]/);
+  await page.getByRole("button", { name: "Créer une version avec ces valeurs" }).click();
+  await expect(page).toHaveURL(new RegExp(kinetics));
+  await expect(page.getByText(/version 2 du .*Optimum calculé le/)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Historique des calculs" }).getByRole("listitem")).toHaveCount(4);
+
+  // Calage : mesures de A avec k1 = 0,003 1/s, au lieu de 0,002.
+  await start(await study("cinetique"), "calibration");
+  await factor(1).getByLabel("Grandeur", { exact: true }).selectOption(k1);
+  await factor(1).getByLabel(/^De /).fill("0,0001");
+  await factor(1).getByLabel(/^À /).fill("0,01");
+  await page.getByLabel("Identification du jeu de mesures").fill("Essai E2E");
+  const rows = [0, 200, 400, 800, 1600].map((s) => `${s},${(10 * Math.exp(-0.003 * s)).toFixed(4)}`);
+  await page.getByLabel("Contenu du fichier").fill(["t [s],A [mol/m**3]", ...rows].join("\n"));
+  await finish("calibration");
+  await expect(page.getByRole("table", { name: /Sur 5 mesures/ })).toContainText(/0,00(3|2999|3000)/);
+
+  await start(await study("granule"), "convergence");
+  await page.getByLabel("Erreur acceptée").fill("0,05");
+  await finish("convergence");
+  await expect(page.getByText(/Erreur estimée à .* sous la tolérance/)).toBeVisible();
 });

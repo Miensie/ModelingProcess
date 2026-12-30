@@ -182,6 +182,56 @@ def test_values_must_come_from_the_user(register: Register, llm: ScriptedLLM) ->
     assert client.get(f"/api/projects/{pid}/studies").json() == []
 
 
+def test_analysis_bounds_come_from_the_user(register: Register, llm: ScriptedLLM) -> None:
+    """Bornes données telles quelles ou en pourcentage ; une borne inventée est refusée."""
+    client = register("eng@a.example")
+    pid = project(client)
+    conv = conversation(client)
+    k = "model.reactions.0.rate.parameters.k"
+
+    def sweep(low: float, high: float) -> dict[str, Any]:
+        return {
+            "kind": "design",
+            "factors": [{"path": k, "low": low, "high": high}],
+            "points": 3,
+            "responses": [{"name": "A", "stat": "final"}],
+        }
+
+    def create(low: float, high: float) -> Step:
+        return lambda m: call(
+            "create_analysis", study_version_id=version[0], name="B", analysis=sweep(low, high)
+        )(m)
+
+    version: list[str] = []
+
+    def keep(m: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        version.append(result(m)["version_id"])
+        return say("Étude créée.")(m)
+
+    llm.steps = [call("create_spec_study", project_id=pid, name="X", spec=DECAY), keep]
+    send(client, conv, ASK)
+    llm.steps = [
+        create(0.001, 0.05),
+        create(0.008, 0.012),
+        lambda m: call("start_run", scenario_id=result(m)["scenario_id"])(m),
+        say("Confirmez."),
+    ]
+    actions = send(client, conv, "Fais varier k de ±20 %.")["actions"]
+    assert [a["status"] for a in actions] == ["error", "done", "pending"]
+    assert k in actions[0]["output"]["error"]["problems"][0]
+    assert actions[2]["output"]["credits_max"] == pytest.approx(600 / 3600)
+    run = client.post(f"/api/copilot/actions/{actions[2]['id']}/confirm").json()
+    worker.process_one()
+
+    def answer(m: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        found = result(m)["analysis"]
+        assert found["kind"] == "design" and found["surfaces"] and "x" not in found
+        return say("Terminé.")(m)
+
+    llm.steps = [call("get_run", run_id=run["id"]), answer]
+    send(client, conv, "Et donc ?")
+
+
 def test_tools_follow_the_role(register: Register, mailer: FakeMailer, llm: ScriptedLLM) -> None:
     owner, viewer = register("owner@a.example", "A"), register("viewer@x.example", "X")
     join(owner, viewer, "viewer@x.example", "viewer", mailer)

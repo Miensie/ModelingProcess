@@ -26,9 +26,15 @@ const TAG: Record<Locale, string> = { fr: "fr-FR", en: "en-GB" };
 
 export function formatters(locale: Locale) {
   const number = new Intl.NumberFormat(TAG[locale], { maximumSignificantDigits: 6 });
+  const scientific = new Intl.NumberFormat(TAG[locale], {
+    notation: "scientific",
+    maximumSignificantDigits: 6,
+  });
   const date = new Intl.DateTimeFormat(TAG[locale], { dateStyle: "medium", timeStyle: "short" });
   return {
-    fmt: (x: number) => number.format(x),
+    // Très petit ou très grand : notation scientifique, plutôt qu'une suite de zéros.
+    fmt: (x: number) =>
+      x !== 0 && (Math.abs(x) < 1e-4 || Math.abs(x) >= 1e9) ? scientific.format(x) : number.format(x),
     fmtDate: (iso: string) => date.format(new Date(iso)),
   };
 }

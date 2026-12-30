@@ -12,7 +12,8 @@ from typing import Literal, Self
 import numpy as np
 import pint
 from pydantic import Field, model_validator
-from sim_core.contract import UNITS
+from sim_core.analysis import Available, Engine, Sample
+from sim_core.contract import UNITS, FloatArray
 from sim_core.spec import Quantity
 
 from engine_fem.fem import (
@@ -175,8 +176,23 @@ def _property(study: FemStudy, field: str, unit: str) -> dict[str, float]:
     return out
 
 
-def simulate_fem(study: FemStudy, mesh_timeout_s: float = 120.0) -> FemResult:
-    mesh = build_mesh(study.geometry, mesh_timeout_s)
+def _crossing_time(time: FloatArray, values: FloatArray, level: float, below: bool) -> float:
+    """Premier franchissement, interpolé dans le pas de temps ; NaN s'il n'a pas lieu."""
+    hit = values < level if below else values > level
+    if not hit.any():
+        return math.nan
+    i = int(np.argmax(hit))
+    if i == 0:
+        return float(time[0])
+    part = (level - values[i - 1]) / (values[i] - values[i - 1])
+    return float(time[i - 1] + part * (time[i] - time[i - 1]))
+
+
+def simulate_fem(
+    study: FemStudy, mesh_timeout_s: float = 120.0, mesh: Mesh | None = None
+) -> FemResult:
+    """``mesh`` : maillage déjà construit pour cette géométrie (analyses qui varient le reste)."""
+    mesh = mesh or build_mesh(study.geometry, mesh_timeout_s)
     d = discretize(mesh, study.element_order)
     scale = float(UNITS.Quantity(1.0, study.geometry.unit).to("m").magnitude)
     probes = {p.name: [c * scale for c in p.point] for p in study.probes}
@@ -219,9 +235,9 @@ def simulate_fem(study: FemStudy, mesh_timeout_s: float = 120.0) -> FemResult:
         if study.threshold:
             th = study.threshold
             level = _si(th.value, "K", "seuil")
-            series = heat.probes[th.probe]
-            hit = series < level if th.crossing == "below" else series > level
-            outputs["t_threshold"] = float(heat.time_s[np.argmax(hit)]) if hit.any() else math.nan
+            outputs["t_threshold"] = _crossing_time(
+                heat.time_s, heat.probes[th.probe], level, th.crossing == "below"
+            )
     mechanics = None
     if study.mechanics:
         m = study.mechanics
@@ -249,3 +265,63 @@ def simulate_fem(study: FemStudy, mesh_timeout_s: float = 120.0) -> FemResult:
             "von_mises_max": float(mechanics.von_mises.max()),
         }
     return FemResult(mesh, heat, mechanics, outputs)
+
+
+# --- Analyses (sim_core.analysis) ----------------------------------------------------------------
+
+
+def available_responses(study: FemStudy) -> list[Available]:
+    """Réponses d'une étude, connues sans la calculer."""
+    out = []
+    if study.threshold:
+        out.append(Available("t_threshold", "s", False))
+    if study.heat:
+        out += [Available(n, "K", False) for n in ("T_min", "T_max")]
+    if study.mechanics:
+        out.append(Available("displacement_max", "m", False))
+        out.append(Available("von_mises_max", "Pa", False))
+    if study.heat and study.heat.horizon:
+        out += [Available(p.name, "K", True) for p in study.probes]
+    return out
+
+
+def _refined(study: FemStudy, variable: str, factor: float) -> FemStudy:
+    data = study.model_dump(mode="json")
+    if variable == "time_step":
+        data["heat"]["step"]["value"] /= factor
+        return FemStudy.model_validate(data)
+    mesh = data["geometry"]["mesh"]
+    for key in ("size_max", "size_min"):
+        if mesh[key] is not None:
+            mesh[key] /= factor
+    for r in mesh["refinements"]:
+        r["size"] /= factor
+    return FemStudy.model_validate(data)
+
+
+def fem_engine(study: FemStudy) -> Engine:
+    """Moteur des analyses. Les facteurs sont des grandeurs physiques, jamais la géométrie : le
+    maillage est construit une seule fois."""
+    mesh: list[Mesh] = []
+
+    def sample(s: FemStudy, r: FemResult) -> Sample:
+        series = r.heat.probes if r.heat and r.heat.time_s.size > 1 else {}
+        return Sample(r.outputs, series, {a.name: a.unit for a in available_responses(s)})
+
+    def run(s: FemStudy) -> Sample:
+        r = simulate_fem(s, mesh=mesh[0] if mesh else None)
+        mesh[:] = [r.mesh]
+        return sample(s, r)
+
+    # Maillage : un niveau plus grossier et un plus fin que celui de l'étude (en 3D, un facteur 1,5
+    # multiplie déjà les éléments par 3,4). L'ordre dépend de la grandeur et des singularités.
+    levels: dict[str, tuple[tuple[float, ...], float | None]] = {
+        "mesh": ((1 / 1.5, 1.0, 1.5), None)
+    }
+    if study.heat and study.heat.horizon:
+        levels["time_step"] = ((1.0, 2.0, 4.0), 1.0)  # Euler implicite
+    return Engine(
+        run=run,
+        refined=lambda s, variable, factor: sample(s, simulate_fem(_refined(s, variable, factor))),
+        levels=levels,
+    )

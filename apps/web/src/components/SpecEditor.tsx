@@ -12,8 +12,9 @@ import { msg } from "@/lib/i18n/core";
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 type Obj = { [k: string]: Json };
 type Path = (string | number)[];
+export type Spec = Obj;
 
-const LABELS: Record<string, string> = {
+export const LABELS: Record<string, string> = {
   model: msg("Modèle"),
   study: msg("Étude"),
   geometry: msg("Géométrie"),
@@ -78,7 +79,7 @@ function getIn(v: Json, path: Path): Json {
   );
 }
 
-function setIn(v: Json, path: Path, value: Json): Json {
+export function setIn(v: Json, path: Path, value: Json): Json {
   if (path.length === 0) return value;
   const [k, ...rest] = path;
   if (Array.isArray(v)) {

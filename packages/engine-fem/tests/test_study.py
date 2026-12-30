@@ -4,8 +4,9 @@ import copy
 from typing import Any
 
 import pytest
-from engine_fem.study import FemStudy, simulate_fem
+from engine_fem.study import FemStudy, available_responses, fem_engine, simulate_fem
 from pydantic import ValidationError
+from sim_core.analysis import ANALYSIS, analyse, problems
 from test_geometry import MOULE, PATTE
 
 
@@ -142,3 +143,126 @@ def test_inconsistent_studies_are_refused() -> None:
                 }
             }
         )
+
+
+def plate(size: float = 0.25, step: float = 2.0) -> FemStudy:
+    """Plaque chauffée d'un côté, encastrée de l'autre : chaleur transitoire et dilatation."""
+    return FemStudy.model_validate(
+        {
+            "geometry": {
+                "dim": 2,
+                "unit": "mm",
+                "shapes": [
+                    {"kind": "rectangle", "id": "s", "x": 0, "y": 0, "width": 10, "height": 10}
+                ],
+                "selections": [
+                    {"kind": "domains", "name": "tout", "shapes": ["s"]},
+                    {"kind": "boundaries", "name": "gauche", "box": [0, 0, 0, 0, 10, 0]},
+                    {"kind": "boundaries", "name": "droite", "box": [10, 0, 0, 10, 10, 0]},
+                ],
+                "mesh": {"size_max": size * 10},
+            },
+            "materials": [
+                {
+                    "domains": "tout",
+                    "conductivity": q(1, "W/(m*K)"),
+                    "density": q(1000, "kg/m**3"),
+                    "heat_capacity": q(1000, "J/(kg*K)"),
+                    "young": q(2, "GPa"),
+                    "poisson": q(0.3, "dimensionless"),
+                    "expansion": q(1e-4, "1/K"),
+                }
+            ],
+            "heat": {
+                "boundaries": [
+                    {
+                        "boundary": "droite",
+                        "kind": "convection",
+                        "value": q(20, "degC"),
+                        "h": q(500, "W/(m**2*K)"),
+                    }
+                ],
+                "initial": [{"domains": "tout", "value": q(100, "degC")}],
+                "horizon": q(300, "s"),
+                "step": q(step, "s"),
+            },
+            "mechanics": {
+                "supports": [{"boundary": "gauche", "components": ["x", "y"]}],
+                "reference_temperature": q(100, "degC"),
+            },
+            "probes": [{"name": "fond", "point": [0, 5]}],
+            "threshold": {"probe": "fond", "value": q(60, "degC")},
+        }
+    )
+
+
+def test_announced_responses_are_those_of_the_solver() -> None:
+    study = plate()
+    result = simulate_fem(study)
+    announced = available_responses(study)
+    assert {a.name for a in announced if not a.series} == set(result.outputs)
+    assert result.heat and [a.name for a in announced if a.series] == list(result.heat.probes)
+
+
+def test_shortest_cooling_under_temperature_and_strain_limits() -> None:
+    """Le cas demandé par le cahier : refroidir au plus vite, température et déformation bornées.
+    Un h plus grand et une eau plus froide accélèrent mais déforment davantage : l'optimum est
+    sur la limite de déplacement."""
+    study = plate()
+    a = ANALYSIS.validate_python(
+        {
+            "kind": "optimization",
+            "factors": [
+                {"path": "heat.boundaries.0.value", "low": 5, "high": 50},
+                {"path": "heat.boundaries.0.h", "low": 100, "high": 2000},
+            ],
+            "objectives": [{"response": {"name": "t_threshold"}}],
+            "constraints": [
+                {
+                    "response": {"name": "T_max"},
+                    "kind": "at_most",
+                    "limit": 45,
+                    "unit": "degC",
+                },
+                {
+                    "response": {"name": "displacement_max"},
+                    "kind": "at_most",
+                    "limit": 90,
+                    "unit": "um",
+                },
+            ],
+            "budget": 60,
+        }
+    )
+    assert problems(study, a, available_responses(study)) == []
+    r = analyse(fem_engine(study), study, a, 100.0)
+    time, t_max, displacement = r["y"][r["best"]]
+    assert r["feasible"] and time < r["responses"][0]["base"]
+    assert t_max <= 318.15 * (1 + 1e-5) and displacement <= 90e-6 * (1 + 1e-5)
+    assert r["limits"][1]["active"]
+    # Optimum refait hors de l'analyse, maillage reconstruit : mêmes valeurs.
+    again = study.model_dump(mode="json")
+    for key, value in zip(("value", "h"), r["x"][r["best"]], strict=True):
+        again["heat"]["boundaries"][0][key]["value"] = value
+    outputs = simulate_fem(FemStudy.model_validate(again)).outputs
+    assert outputs["t_threshold"] == pytest.approx(time, rel=1e-9)
+
+
+@pytest.mark.parametrize("variable", ["mesh", "time_step"])
+def test_fem_convergence_is_measured(variable: str) -> None:
+    study = plate(step=8.0) if variable == "time_step" else plate()
+    a = ANALYSIS.validate_python(
+        {
+            "kind": "convergence",
+            "variable": variable,
+            "response": {"name": "t_threshold"},
+            "tolerance": 5.0,
+        }
+    )
+    r = analyse(fem_engine(study), study, a, 100.0)
+    assert [x["factor"] for x in r["levels"]].count(1.0) == 1
+    assert r["verified"]
+    if variable == "time_step":
+        assert r["order"] == pytest.approx(1, abs=0.15)
+        fine = simulate_fem(plate(step=0.1)).outputs["t_threshold"]
+        assert r["extrapolated"] == pytest.approx(fine, abs=0.2)

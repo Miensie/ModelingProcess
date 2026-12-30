@@ -165,6 +165,7 @@ class Scenario(Base):
     overrides: Mapped[dict[str, float]] = mapped_column(JSONB)
     initial_state: Mapped[dict[str, float]] = mapped_column(JSONB)
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    analysis: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))  # 0010
     created_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)

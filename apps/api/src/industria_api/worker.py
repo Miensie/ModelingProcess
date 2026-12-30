@@ -20,8 +20,9 @@ from typing import Any
 
 from engine_fem.fem import FemError
 from engine_fem.geometry import MeshError
-from engine_fem.study import FemStudy, simulate_fem
+from engine_fem.study import FemStudy, fem_engine, simulate_fem
 from sim_core import __version__ as sim_core_version
+from sim_core.analysis import ANALYSIS, AnalysisError, analyse, core_engine
 from sim_core.contract import RunResult
 from sim_core.models import LIBRARY
 from sim_core.solver import ParameterError, SolverSettings, simulate
@@ -155,13 +156,64 @@ def _fem_payload(spec: FemStudy, obtained: str) -> dict[str, Any]:
     }
 
 
+def _json(node: Any) -> Any:
+    if isinstance(node, float):
+        return _finite(node)
+    if isinstance(node, dict):
+        return {k: _json(v) for k, v in node.items()}
+    return [_json(v) for v in node] if isinstance(node, list) else node
+
+
+def _analysis_payload(inputs: dict[str, Any], limit_s: float, obtained: str) -> dict[str, Any]:
+    """Analyse autour d'une étude : le même solveur, relancé pour chaque point."""
+    fem = inputs["spec"].get("kind") == "fem"
+    spec = (FemStudy if fem else ModelSpec).model_validate(inputs["spec"])
+    engine = fem_engine(spec) if isinstance(spec, FemStudy) else core_engine(spec)
+    analysis = ANALYSIS.validate_python(inputs["analysis"])
+    found = analyse(engine, spec, analysis, limit_s)
+    warnings = []
+    if failed := found.get("failed"):
+        text_ = f"{failed} calculs en échec, exclus de l'analyse. Premier motif : {found['error']}"
+        warnings.append({"variable": "analyse", "message": text_})
+    if found.get("feasible") is False:
+        text_ = "Aucun point calculé ne respecte toutes les contraintes."
+        warnings.append({"variable": "analyse", "message": text_})
+    if any(found.get("at_bound", [])):
+        text_ = "L'optimum est sur une borne : l'élargir, si elle le permet, peut l'améliorer."
+        warnings.append({"variable": "analyse", "message": text_})
+    if found.get("verified") is False:
+        text_ = "Erreur numérique au-dessus de la tolérance : affiner le maillage ou le pas."
+        warnings.append({"variable": "analyse", "message": text_})
+    if found.get("success") is False:
+        text_ = "Le calage n'a pas convergé : les valeurs trouvées ne sont pas utilisables."
+        warnings.append({"variable": "analyse", "message": text_})
+    kept = f"{sim_core_version}|{spec.model_dump_json()}|{ANALYSIS.dump_json(analysis).decode()}"
+    solver_report = {"message": "Analyse terminée.", "isolation": obtained}
+    if "runs" in found:
+        solver_report["runs"] = found["runs"]
+    return {
+        "sim_core_version": sim_core_version,
+        "fingerprint": hashlib.sha256(kept.encode()).hexdigest(),
+        "status": "converged",
+        "message": "Analyse terminée.",
+        "solver_report": solver_report,
+        "warnings": warnings,
+        "result": {"series": {}, "units": {}, "analysis": _json(found)},
+    }
+
+
 def _cpu_seconds() -> float:
     """Temps CPU de ce processus et de ses enfants terminés (le mailleur Gmsh)."""
     return time.process_time() + sum(os.times()[2:4])  # enfants : résolution de 10 ms
 
 
 def _compute(
-    inputs: dict[str, Any], model_id: str, memory_mb: int, isolation: str, out: Connection
+    inputs: dict[str, Any],
+    model_id: str,
+    memory_mb: int,
+    isolation: str,
+    out: Connection,
+    limit_s: float = math.inf,
 ) -> None:
     """Exécuté dans le processus enfant. Rend (statut, charge utile, secondes CPU)."""
     fem = model_id == "spec:fem"
@@ -171,7 +223,9 @@ def _compute(
         return
     start = _cpu_seconds()
     try:
-        if fem:
+        if "analysis" in inputs:
+            payload = _analysis_payload(inputs, limit_s, obtained)
+        elif fem:
             payload = _fem_payload(FemStudy.model_validate(inputs["spec"]), obtained)
         elif model_id.startswith("spec:"):
             payload = _library_payload(
@@ -190,7 +244,12 @@ def _compute(
         out.send(("done", payload, _cpu_seconds() - start))
     except MemoryError:
         out.send(("error", "Mémoire maximale dépassée pendant le calcul.", 0.0))
-    except (ParameterError, FemError, MeshError) as e:  # problème de l'étude : message utile
+    except (
+        ParameterError,
+        FemError,
+        MeshError,
+        AnalysisError,
+    ) as e:  # problème de l'étude : message utile
         text_ = "; ".join(e.problems) if isinstance(e, ParameterError) else str(e)
         out.send(("error", f"Calcul impossible : {text_}", 0.0))
     except Exception as e:  # le worker doit toujours rendre un statut, jamais rester muet
@@ -211,6 +270,7 @@ def _execute(run: SimulationRun) -> None:
             settings.run_memory_heavy_mb if heavy else settings.run_memory_mb,
             settings.run_network_isolation,
             sender,
+            0.8 * timeout,  # marge : démarrage du processus, calcul de référence, envoi
         ),
         daemon=True,
     )

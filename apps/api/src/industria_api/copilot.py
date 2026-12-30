@@ -29,6 +29,14 @@ import numpy as np
 from engine_fem.study import FemStudy
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from sim_core.analysis import (
+    Convergence,
+    Design,
+    Optimization,
+    Sensitivity,
+    Uncertain,
+    Uncertainty,
+)
 from sim_core.contract import UNITS
 from sim_core.spec import ModelSpec
 from sqlalchemy import func, select
@@ -422,10 +430,23 @@ class _NewVersion(_Args):
     comment: str = ""
 
 
+class _Version(_Args):
+    study_version_id: uuid.UUID
+
+
 class _NewScenario(_Args):
     study_version_id: uuid.UUID
     name: str
     overrides: dict[str, float] = {}
+
+
+class _NewAnalysis(_Args):
+    study_version_id: uuid.UUID
+    name: str
+    # Le calage demande un fichier de mesures : il se lance dans l'interface.
+    analysis: Annotated[
+        Design | Sensitivity | Uncertainty | Optimization | Convergence, Field(discriminator="kind")
+    ]
 
 
 class _Series(_Args):
@@ -525,6 +546,51 @@ def _create_scenario(t: Turn, a: _NewScenario) -> Any:
     return {"scenario_id": str(s.id)}
 
 
+def _analysis_problems(a: _NewAnalysis, options: studies.AnalysisOptions, t: Turn) -> list[str]:
+    """Bornes, dispersions, limites et tolérances sont des choix de l'ingénieur : elles viennent
+    de ses messages, telles quelles ou en pourcentage de la valeur de l'étude (« ±10 % »)."""
+    units = {f.path: (f.unit, f.value) for f in options.factors}
+    responses = {r.name: r.unit for r in options.responses}
+    asked: list[tuple[str, float, str]] = []
+    x = a.analysis
+    for f in () if isinstance(x, Convergence) else x.factors:
+        unit, base = units.get(f.path, ("", math.nan))
+        # (valeur à justifier, écart à la valeur de l'étude)
+        if isinstance(f, Uncertain):
+            found = [(f.spread, f.spread)]
+        else:
+            found = [(f.low, f.low - base), (f.high, f.high - base)]
+        asked += [
+            (f.path, value, unit)
+            for value, gap in found
+            if not any(math.isclose(abs(gap), abs(base * p / 100), rel_tol=1e-6) for p, _ in t.said)
+        ]
+    if isinstance(x, Optimization | Uncertainty):
+        limits = x.constraints if isinstance(x, Optimization) else x.limits
+        for c in limits:
+            name = c.response.name
+            asked.append((name, c.limit, c.unit or responses.get(name, "")))
+    if isinstance(x, Convergence):
+        asked.append((x.response.name, x.tolerance, responses.get(x.response.name, "")))
+    return [
+        f"{name} : la valeur {v} {unit} ne figure pas dans les messages de l'utilisateur"
+        for name, v, unit in asked
+        if not _given(v, unit, t.said)
+    ]
+
+
+def _analysis_options(t: Turn, a: _Version) -> Any:
+    return studies.analysis_options(a.study_version_id, t.ctx).model_dump(mode="json")
+
+
+def _create_analysis(t: Turn, a: _NewAnalysis) -> Any:
+    options = studies.analysis_options(a.study_version_id, t.ctx)
+    if found := _analysis_problems(a, options, t):
+        raise _invalid(found)
+    body = studies.ScenarioIn(name=a.name, analysis=a.analysis.model_dump(mode="json"))
+    return {"scenario_id": str(studies.create_scenario(a.study_version_id, body, t.ctx).id)}
+
+
 def _list_runs(t: Turn, a: _Study) -> Any:
     return [r.model_dump(mode="json") for r in studies.list_study_runs(a.study_id, t.ctx)[:20]]
 
@@ -552,6 +618,13 @@ def _get_run(t: Turn, a: _Run) -> Any:
                 "max": max(finite),
                 "points": len(values),
             }
+    analysis = {k: v for k, v in result.get("analysis", {}).items() if k not in ("x", "y", "fit")}
+    if "best" in analysis:
+        found = result["analysis"]
+        shown = [found["best"], *found["front"][:20]]
+        analysis["best"], *analysis["front"] = [
+            {"factors": found["x"][i], "responses": found["y"][i]} for i in shown
+        ]
     return {
         "id": str(d.id),
         "status": d.status,
@@ -564,6 +637,7 @@ def _get_run(t: Turn, a: _Run) -> Any:
         "solver_report": d.solver_report,
         "cpu_seconds": d.cpu_seconds,
         "outputs": result.get("outputs", {}),
+        "analysis": analysis or None,
         "axis": axis,
         "axis_range": [points[0], points[-1]] if points else None,
         "series": series,
@@ -595,7 +669,9 @@ def _start_run(t: Turn, a: _Scenario) -> Any:
         "study": studies.get_study(version.study_id, t.ctx).name,
         "version": version.number,
         "scenario": scenario.name,
-        "credits_max": studies.reservation("heavy" if version.model_id == "spec:fem" else "fast"),
+        "credits_max": studies.reservation(
+            "heavy" if version.model_id == "spec:fem" or scenario.analysis else "fast"
+        ),
     }
 
 
@@ -616,6 +692,8 @@ TOOLS: dict[str, Tool] = {
     "create_spec_study": Tool(Permission.EDIT, _NewStudy, _create_study),
     "create_spec_version": Tool(Permission.EDIT, _NewVersion, _create_version),
     "create_scenario": Tool(Permission.EDIT, _NewScenario, _create_scenario),
+    "analysis_options": Tool(Permission.VIEW, _Version, _analysis_options),
+    "create_analysis": Tool(Permission.EDIT, _NewAnalysis, _create_analysis),
     "list_runs": Tool(Permission.VIEW, _Study, _list_runs),
     "get_run": Tool(Permission.VIEW, _Run, _get_run),
     "series_at": Tool(Permission.VIEW, _Series, _series_at),

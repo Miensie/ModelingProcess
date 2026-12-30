@@ -17,6 +17,9 @@
   --border-input: #667673;
   --border-subtle: #d3dbd9;
   --on-primary: #ffffff;
+  /* Deux séries d'un graphique : distinctes aussi pour les daltoniens (validées clair et sombre). */
+  --chart-1: #4347a0;
+  --chart-2: #b8560f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,6 +38,8 @@
     --border-input: #71847f;
     --border-subtle: #2a3936;
     --on-primary: #ffffff;
+    --chart-1: #7d84e0;
+    --chart-2: #c98420;
   }
 }
 
