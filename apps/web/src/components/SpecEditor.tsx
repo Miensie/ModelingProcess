@@ -27,6 +27,8 @@ export const LABELS: Record<string, string> = {
   materials: msg("Matériaux"),
   heat: msg("Chaleur"),
   mechanics: msg("Mécanique"),
+  diffusion: msg("Diffusion"),
+  sources: msg("Sources internes"),
   boundaries: msg("Conditions aux frontières"),
   supports: msg("Appuis"),
   tractions: msg("Tractions"),
@@ -152,13 +154,14 @@ export function SpecEditor({
           <MaterialPicker
             key={selected.join("/")}
             keys={MATERIAL_KEYS.filter((k) => k in node)}
-            laws={spec.kind !== "fem"}
+            laws
             onFill={(values) => {
               update(selected, { ...node, ...(values as Obj) });
               setFilled(filled + 1);
             }}
           />
         )}
+        <Extras spec={spec} node={node} path={selected} update={update} onSelect={setSelected} />
         {/* key : les saisies repartent des valeurs de l'élément choisi, ou de la fiche. */}
         <Properties key={`${selected.join("/")}#${filled}`} node={node} path={selected} update={update} onSelect={setSelected} />
       </section>
@@ -208,6 +211,98 @@ function Tree({
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Physiques 2D/3D : première source d'une physique, loi à la place d'une constante, paramètres. */
+function Extras({ spec, node, path, update, onSelect }: {
+  spec: Obj; node: Json; path: Path; update: (path: Path, value: Json) => void; onSelect: (p: Path) => void;
+}) {
+  const { t } = useT();
+  const [name, setName] = useState("");
+  const last = path[path.length - 1];
+  if (!isObj(node)) return null;
+  if (last === "parameters" && "expression" in (getIn(spec, path.slice(0, -1)) as Obj)) {
+    const valid = /^[A-Za-z]\w*$/.test(name) && !(name in node);
+    return (
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!valid) return;
+          update(path, { ...node, [name]: { value: 1, unit: "dimensionless", source: "user", reference: "" } });
+          setName("");
+        }}
+      >
+        <label className="flex flex-col text-xs">
+          {t("Nom du paramètre")}
+          <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <Button type="submit" variant="secondary" disabled={!valid}>{t("Ajouter un paramètre")}</Button>
+        {Object.keys(node).map((k) => (
+          <Button key={k} type="button" variant="secondary"
+            onClick={() => update(path, Object.fromEntries(Object.entries(node).filter(([n]) => n !== k)))}>
+            {t("Supprimer {name}", { name: k })}
+          </Button>
+        ))}
+      </form>
+    );
+  }
+  if (spec.kind !== "fem" || path.length === 0) return null;
+  if ((path.length === 1 && last === "heat") || (path.length === 1 && last === "diffusion")) {
+    if (Array.isArray(node.sources) && node.sources.length > 0) return null;
+    const selections = ((spec.geometry as Obj).selections ?? []) as Obj[];
+    const domains = selections.find((s) => s.kind === "domains")?.name ?? "";
+    const unit = last === "heat" ? "W/m**3" : `(${node.unit})/s`;
+    return (
+      <div>
+        <Button type="button" variant="secondary" onClick={() => {
+          update([...path, "sources"], [{ domains, value: { value: 0, unit, source: "user", reference: "" } }]);
+          onSelect([...path, "sources", 0]);
+        }}>
+          {t("Ajouter une source interne")}
+        </Button>
+      </div>
+    );
+  }
+  if ("expression" in node && last !== undefined)
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="text-sm text-text-muted">
+          {path[0] === "materials"
+            ? t("Variables : T en K ; C aussi pour la diffusivité. Les paramètres se règlent dans l'arbre.")
+            : t("Variables : T en K, t en s, x, y et z en m ; C aussi pour la diffusion. Les paramètres se règlent dans l'arbre.")}
+        </p>
+        <div>
+          <Button type="button" variant="secondary" onClick={() => {
+            const first = Object.values(node.parameters as Obj).find((p) => isObj(p) && p.unit === node.unit);
+            update(path, first ?? { value: 0, unit: node.unit, source: "user", reference: "" });
+            onSelect(path.slice(0, -1));
+          }}>
+            {t("Remplacer par une constante")}
+          </Button>
+        </div>
+      </div>
+    );
+  const keys = path[0] === "materials"
+    ? ["conductivity", "density", "heat_capacity", "diffusivity"]
+    : path[path.length - 2] === "sources" ? ["value"] : [];
+  return (
+    <div className="flex flex-wrap gap-2">
+      {keys.filter((k) => isQuantity(node[k])).map((k) => (
+        <Button key={k} type="button" variant="secondary" onClick={() => {
+          const q = node[k] as Obj;
+          const sheet = q.source === "material_db"; // la loi écrite ici n'est pas celle de la fiche
+          update([...path, k], {
+            expression: "a", unit: q.unit, parameters: { a: q },
+            source: sheet ? "user" : q.source, reference: sheet ? "" : (q.reference ?? ""),
+          });
+          onSelect([...path, k]);
+        }}>
+          {t("Remplacer « {name} » par une loi", { name: t(LABELS[k]) })}
+        </Button>
+      ))}
     </div>
   );
 }

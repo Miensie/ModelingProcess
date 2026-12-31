@@ -69,11 +69,12 @@ TOOLS = {
     "uncertainty, original source and note.",
     "material_values": "Values of a sheet's properties, ready to paste in a spec with their "
     "reference. at: conditions by axis name (T in K, the others in the unit of the axis). law: "
-    "true to get a temperature law where the sheet has one (1D heat and diffusion only, not "
-    "finite elements). A property outside its validity range comes back with a problem.",
+    "true to get a temperature law where the sheet has one (heat and diffusion, 1D or finite "
+    "elements; not elasticity). A property outside its validity range comes back with a problem.",
     "spec_schema": "JSON schema of an advanced study spec. kind 'model' for 1D heat, 1D "
-    "diffusion and kinetics (ModelSpec), 'fem' for 2D/3D finite elements (FemStudy). Read it "
-    "before writing a spec.",
+    "diffusion and kinetics (ModelSpec), 'fem' for 2D/3D finite elements (FemStudy): heat, "
+    "diffusion with reaction, elasticity, volume sources, laws of T (and C), steady or "
+    "transient. Read it before writing a spec.",
     "check_spec": "Check a spec without saving it: schema, units, physical bounds, value "
     "sources. Returns ok or the list of problems to fix.",
     "create_spec_study": "Create an advanced study in a project from a spec. Same checks as "

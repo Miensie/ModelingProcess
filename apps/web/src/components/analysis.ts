@@ -41,6 +41,9 @@ export const STATS: Record<Exclude<Stat, "value">, string> = {
 const RESPONSES: Record<string, string> = {
   T_min: msg("Température minimale"),
   T_max: msg("Température maximale"),
+  C_min: msg("Concentration minimale"),
+  C_max: msg("Concentration maximale"),
+  C_mean: msg("Concentration moyenne"),
   t_threshold: msg("Temps de franchissement du seuil"),
   displacement_max: msg("Déplacement maximal"),
   von_mises_max: msg("Contrainte de von Mises maximale"),

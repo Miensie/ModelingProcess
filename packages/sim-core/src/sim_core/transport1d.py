@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pint
+from pydantic import BaseModel
 from scipy.integrate import solve_ivp
 from scipy.sparse import diags, lil_matrix
 
@@ -429,10 +430,13 @@ def _fingerprint(spec: ModelSpec, refine: int) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
-def _validity_warnings(spec: ModelSpec, reached: tuple[float, float]) -> tuple[DomainWarning, ...]:
-    """Lois utilisées hors du domaine de validité de leur source (fiche de matériau)."""
+def validity_warnings(
+    owner: BaseModel, reached: tuple[float, float], prefix: str = ""
+) -> tuple[DomainWarning, ...]:
+    """Lois utilisées hors du domaine de validité de leur source (fiche de matériau).
+    ``reached`` : températures extrêmes en K dans ``owner``, situé au chemin ``prefix``."""
     found = []
-    for path, law in sourced(spec):
+    for path, law in sourced(owner, prefix):
         if not isinstance(law, Law) or "T" not in law.valid:
             continue
         low, high = law.valid["T"]
@@ -517,7 +521,7 @@ def simulate_1d(spec: ModelSpec, refine: int = 1) -> RunResult:
             rhs_evaluations=nfev,
             jacobian_evaluations=njev,
         ),
-        warnings=_validity_warnings(spec, reached),
+        warnings=validity_warnings(spec, reached),
         fingerprint=_fingerprint(spec, refine),
         position_m=r.positions,
         outputs={} if r.t_threshold is None else {"t_threshold": r.t_threshold},

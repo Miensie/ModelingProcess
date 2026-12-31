@@ -18,7 +18,8 @@ import uuid
 from multiprocessing.connection import Connection
 from typing import Any
 
-from engine_fem.fem import FemError
+import numpy as np
+from engine_fem.fem import FemError, HeatResult
 from engine_fem.geometry import MeshError
 from engine_fem.study import FemStudy, fem_engine, simulate_fem
 from sim_core import __version__ as sim_core_version
@@ -103,25 +104,47 @@ def _library_payload(result: RunResult, obtained: str) -> dict[str, Any]:
 
 
 MAX_FIELD_POINTS = 200_000
+MAX_FRAMES = 25  # instants d'un champ transitoire
+MAX_FRAME_VALUES = 300_000  # au-delà, moins d'instants : le résultat reste léger à lire
+
+
+def _frames(name: str, r: HeatResult, points: int) -> dict[str, Any] | None:
+    """Champ au cours du temps, à 6 chiffres ; la carte finale garde toute sa précision."""
+    times = list(r.snapshots)
+    count = min(len(times), MAX_FRAME_VALUES // max(points, 1))
+    if count < 2:
+        return None
+    kept = [times[i] for i in np.linspace(0, len(times) - 1, count).round().astype(int)]
+    values = [[float(f"{v:.6g}") for v in r.at_vertices(r.snapshots[t])] for t in kept]
+    return {"name": name, "time_s": kept, "values": values}
 
 
 def _fem_payload(spec: FemStudy, obtained: str) -> dict[str, Any]:
-    r = simulate_fem(spec)
+    r = simulate_fem(spec, frames=MAX_FRAMES)
     mesh, dim = r.mesh, r.mesh.dim
     res: dict[str, Any] = {
         "series": {},
         "units": {},
         "outputs": {k: _finite(v) for k, v in r.outputs.items()},
     }
-    warnings = []
+    warnings = [{"variable": w.variable, "message": w.message} for w in r.warnings]
+    unit = spec.diffusion.unit if spec.diffusion else ""
+    if spec.diffusion:
+        res["units"] = {n: unit for n in r.outputs if n.startswith("C_")}
+    name, followed = "", None
+    if spec.transient:
+        name = "C" if spec.transient == "diffusion" else "T"
+        followed = r.diffusion if name == "C" else r.heat
+        assert followed is not None  # noqa: S101  # la physique transitoire a été résolue
+        res["time_s"] = followed.time_s.tolist()
+        res["series"] = {k: v.tolist() for k, v in followed.probes.items()}
+        res["units"] |= dict.fromkeys(followed.probes, unit if name == "C" else "K")
     point_data: dict[str, Any] = {}
     cell_data: dict[str, Any] = {}
     if r.heat is not None:
-        if r.heat.time_s.size > 1:
-            res["time_s"] = r.heat.time_s.tolist()
-            res["series"] = {k: v.tolist() for k, v in r.heat.probes.items()}
-            res["units"] = dict.fromkeys(r.heat.probes, "K")
         point_data["T"] = r.heat.at_vertices().tolist()
+    if r.diffusion is not None:
+        point_data["C"] = r.diffusion.at_vertices().tolist()
     if r.mechanics is not None:
         point_data["u"] = r.mechanics.displacement.tolist()
         cell_data["von_mises"] = r.mechanics.von_mises.tolist()
@@ -132,8 +155,10 @@ def _fem_payload(spec: FemStudy, obtained: str) -> dict[str, Any]:
             "cells": mesh.cells[:, : dim + 1].tolist(),
             "point_data": point_data,
             "cell_data": cell_data,
-            "units": {"T": "K", "u": "m", "von_mises": "Pa"},
+            "units": {"T": "K", "u": "m", "von_mises": "Pa"} | ({"C": unit} if unit else {}),
         }
+        if followed and (frames := _frames(name, followed, len(mesh.points))):
+            res["field"]["frames"] = frames
     else:
         warnings.append({"variable": "champ", "message": "Maillage trop grand : champ non stocké."})
     return {

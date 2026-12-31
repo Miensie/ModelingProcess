@@ -45,7 +45,7 @@ Les tests comparent aux valeurs publiées par les sources (tableaux d'ANL-75-55,
 
 - Une fiche décrit un matériau type. Elle ne remplace pas une mesure sur le lot utilisé.
 - La diffusion dans les polymères est une **borne supérieure** (pire cas de migration), pas une diffusivité mesurée.
-- Les éléments finis reçoivent des valeurs constantes, sans avertissement si le champ s'éloigne de la température choisie ; les lois k(T) viendront avec le lot 3.
+- En 2D/3D, la chaleur et la diffusion acceptent les lois ([15](15-physique-2d-3d.md)) ; la mécanique garde des valeurs constantes, sans avertissement si le champ s'éloigne de la température choisie.
 - Masse volumique absente pour le PTFE, le polyamide et le G-10, faute de source vérifiée. Pas de liquides autres que l'eau, ni de cinétiques publiques.
 - Une table de plus de 11 points donne des valeurs, mais pas de loi.
 - Viscosité, énergie d'activation et constante de vitesse se consultent dans la fiche ; aucune étude ne les remplit encore automatiquement.

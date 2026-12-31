@@ -374,11 +374,19 @@ DIAGNOSTICS = {
 OUTPUTS = {  # unités SI rendues par les moteurs
     "T_min": ("Température minimale", "K"),
     "T_max": ("Température maximale", "K"),
+    "C_min": ("Concentration minimale", ""),  # unité déclarée par l'étude
+    "C_max": ("Concentration maximale", ""),
+    "C_mean": ("Concentration moyenne", ""),
     "t_threshold": ("Temps de franchissement du seuil", "s"),
     "displacement_max": ("Déplacement maximal", "m"),
     "von_mises_max": ("Contrainte de von Mises maximale", "Pa"),
 }
-FIELDS = {"T": "Température", "u": "Déplacement", "von_mises": "Contrainte de von Mises"}
+FIELDS = {
+    "T": "Température",
+    "C": "Concentration",
+    "u": "Déplacement",
+    "von_mises": "Contrainte de von Mises",
+}
 ASSUMPTION_STATUS = {"proposed": "proposée", "validated": "validée", "rejected": "rejetée"}
 MAX_TRIANGLES = 20_000
 VIRIDIS = (  # 12 classes, lisible en niveaux de gris
@@ -393,12 +401,33 @@ def _physics(spec: ModelSpec | FemStudy) -> tuple[list[str], list[str], list[str
     if isinstance(spec, FemStudy):
         eq, hyp, limits = [], [], []
         if spec.heat:
-            eq.append("∇·(k ∇T) = 0" if spec.heat.horizon is None else "ρ cp ∂T/∂t = ∇·(k ∇T)")
+            q = " + q" * bool(spec.heat.sources)
+            steady = spec.heat.horizon is None
+            eq.append(f"∇·(k ∇T){q} = 0" if steady else f"ρ cp ∂T/∂t = ∇·(k ∇T){q}")
             hyp += [
-                "Propriétés constantes dans chaque domaine.",
-                "Ni source interne de chaleur, ni changement de phase, ni rayonnement.",
+                "Ni changement de phase, ni rayonnement."
+                if q
+                else "Ni source interne de chaleur, ni changement de phase, ni rayonnement.",
                 "Contact thermique parfait entre domaines voisins.",
             ]
+        if mass := spec.diffusion:
+            rate = " + r" * bool(mass.sources)
+            eq.append(f"∇·(D ∇C){rate} = 0" if mass.horizon is None else f"∂C/∂t = ∇·(D ∇C){rate}")
+            hyp += [
+                "Diffusion de Fick : une seule espèce, sans convection dans le milieu.",
+                "Concentration continue entre domaines voisins (pas d'équilibre de partage).",
+                "La température agit sur la diffusion, sans effet en retour."
+                if spec.heat
+                else "Température uniforme et constante.",
+            ]
+        if spec.heat or spec.diffusion:
+            laws = any(isinstance(p, Law) for _, p in sourced(spec))
+            hyp.append(
+                "Lois évaluées en chaque point ; système non linéaire résolu par la méthode de "
+                "Newton."
+                if laws
+                else "Propriétés constantes dans chaque domaine."
+            )
         if spec.mechanics:
             eq += ["∇·σ = 0", "ε = ½ (∇u + ∇uᵀ)"]
             eq.append("σ = D (ε − α (T − T_ref) I)" if spec.heat else "σ = D ε")
@@ -732,7 +761,7 @@ def _profile(result: dict[str, Any], symbol: str, unit: str) -> str:
 def _maps(field: dict[str, Any]) -> str:
     out = []
     for name in [*field["point_data"], *field["cell_data"]]:
-        title, unit = tr(FIELDS[name]), field["units"][name]
+        title, unit = tr(FIELDS[name]), pretty_unit(field["units"][name])
         drawn = _triangles(field, name)
         if drawn is None:
             out.append(f"<p>{escape(tr(f'{title} : maillage trop fin pour une image ici.'))}</p>")
@@ -762,8 +791,10 @@ def build_spec_html(
         origin = _source(q.source, q.reference)
         values.append([_mono(path), escape(shown), escape(pretty_unit(q.unit)), origin])
     outputs = []
+    units = result.get("units", {})
     for name, x in sorted((result.get("outputs") or {}).items()):
         label, unit = OUTPUTS[name]
+        unit = unit or escape(pretty_unit(units.get(name, "")))
         outputs.append([tr(label), tr("jamais atteint") if x is None else _n(x), unit])
     report: dict[str, Any] = run.solver_report or {}
     diagnostics = [

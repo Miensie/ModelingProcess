@@ -194,3 +194,27 @@ def test_d5_survives_storage_with_the_course_result(register: Register) -> None:
     result = run(client, study["latest_version"]["id"], {}, ("heavy",))
     assert result["status"] == "succeeded", result["error"]
     assert result["result"]["outputs"]["t_threshold"] == pytest.approx(31.5, abs=0.25)
+
+
+def test_diffusion_with_reaction_stores_the_field_over_time(register: Register) -> None:
+    """Grain de catalyseur : champ à plusieurs instants, unités de l'étude, loi modifiable."""
+    templates = json.loads(
+        (Path(__file__).parents[2] / "web/src/lib/spec-templates.json").read_text("utf-8")
+    )
+    grain = next(t for t in templates if t["id"] == "catalyseur")
+    client = register("eng@a.example")
+    version = spec_study(client, grain["spec"])["latest_version"]
+    k = "diffusion.sources.0.value.parameters.k"
+    options = client.get(f"/api/study-versions/{version['id']}/analysis-options").json()
+    assert k in {f["path"] for f in options["factors"]}
+    detail = run(client, version["id"], {k: 0.0}, ("heavy",))
+    assert detail["status"] == "succeeded", detail["error"]
+    result = detail["result"]
+    assert result["units"]["C_mean"] == result["units"]["centre"] == "mol/m**3"
+    frames = result["field"]["frames"]
+    assert frames["name"] == "C" and frames["time_s"][0] == 0 and frames["time_s"][-1] == 3000
+    assert len(frames["values"]) == len(frames["time_s"]) == 25
+    assert all(len(v) == len(result["field"]["points"]) for v in frames["values"])
+    # Sans réaction, le grain se remplit : la concentration moyenne ne fait que croître.
+    means = [sum(v) / len(v) for v in frames["values"]]
+    assert means == sorted(means) and result["outputs"]["C_mean"] > 95

@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import { Fragment, useEffect, useId, useState } from "react";
 import { RunCost } from "@/components/Credits";
 import { AnalysisResults } from "@/components/AnalysisResults";
-import { KINDS } from "@/components/analysis";
+import { KINDS, prettyUnit } from "@/components/analysis";
 import { ModelSheet } from "@/components/ModelSheet";
 import { RunChart } from "@/components/RunChart";
 import { Tabs } from "@/components/Tabs";
@@ -528,7 +528,7 @@ function AdvancedRun({ run }: { run: RunDetail }) {
                 <dd className="tabular">
                   {value === null
                     ? t("jamais atteint")
-                    : `${fmt(value)} ${OUTPUT_UNITS[name] ?? ""}`}
+                    : `${fmt(value)} ${OUTPUT_UNITS[name] ?? prettyUnit(run.result?.units[name] ?? "")}`}
                 </dd>
               </Fragment>
             ))}

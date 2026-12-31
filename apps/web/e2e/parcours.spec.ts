@@ -251,6 +251,37 @@ test("parcours complet : compte, étude, deux scénarios, comparaison, exports",
   expect(readFileSync(await dossier.path()).subarray(0, 4).toString()).toBe("%PDF");
   await expectAccessible(page, "champ éléments finis");
 
+  // Source interne remplacée par une loi dans l'éditeur, puis champ parcouru dans le temps.
+  await page
+    .getByRole("navigation", { name: "Fil d'Ariane" })
+    .getByRole("link", { name: "Projets" })
+    .click();
+  await page.getByRole("link", { name: "Pasteurisation E2E" }).click();
+  await page.getByLabel("Intitulé de l'étude avancée").fill("Barreau E2E");
+  await page.getByLabel("Point de départ").selectOption("barreau");
+  await page.getByRole("button", { name: "Créer depuis le point de départ" }).click();
+  await expect(page.getByRole("heading", { name: "Barreau E2E", level: 1 })).toBeVisible();
+  const barreau = page.getByRole("navigation", { name: "Arbre du modèle" });
+  await barreau.getByRole("button", { name: /^Sources internes/ }).click();
+  await page.getByRole("region", { name: "Propriétés" }).getByRole("button", { name: "acier" }).click();
+  await page.getByRole("button", { name: "Remplacer « Valeur » par une loi" }).click();
+  await page.getByRole("textbox", { name: "expression" }).fill("0*a*T/T");
+  await expectAccessible(page, "loi d'une source");
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ path: join(process.env.E2E_SHOTS, "loi.png"), fullPage: true });
+  await page.getByRole("button", { name: "Enregistrer la version 2" }).click();
+  await expect(page.getByText(/\(fem\) · version 2 du/).locator("visible=true")).toBeVisible();
+  await page.getByRole("button", { name: "Lancer le calcul" }).click();
+  await waitForRun(page);
+  // Source nulle : le barreau reste à la température du milieu, 30 °C.
+  await expect(page.getByText(/^303,15 K$/).locator("visible=true").first()).toBeVisible();
+  const instant = page.getByRole("slider", { name: /^Instant/ });
+  await instant.fill("0");
+  await expect(page.getByText("Instant : t = 0 s")).toBeVisible();
+  await expectAccessible(page, "champ au cours du temps");
+  if (process.env.E2E_SHOTS)
+    await page.screenshot({ path: join(process.env.E2E_SHOTS, "champ-temps.png"), fullPage: true });
+
   // D1 dans l'interface : seuil passé à 80 °C, temps exact 4,4154 s (série de Fourier, §5.4).
   await page
     .getByRole("navigation", { name: "Fil d'Ariane" })
