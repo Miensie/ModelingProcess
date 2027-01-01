@@ -44,7 +44,7 @@ Avec Brevo : `SMTP_PORT=2525`, `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_USER` et 
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | étape 2 ; `SMTP_HOST` vide pour un essai |
 | `GEMINI_API_KEY` | facultative : copilote (offre payante avant d'ouvrir à des clients) |
 
-**Contrôle décisif** : lancer un calcul simple depuis le site. S'il échoue avec « l'isolement réseau du calcul est indisponible », Render refuse l'isolement. S'arrêter là : il faut une machine virtuelle pour les calculs (ADR 0006), pas `RUN_NETWORK_ISOLATION=best_effort`.
+**Contrôle décisif** : lancer un calcul simple depuis le site. S'il échoue avec « l'isolement réseau du calcul est indisponible », Render refuse les deux mécanismes d'isolement (espaces de noms et filtre seccomp ; le journal du service donne le motif). S'arrêter là : il faut une machine virtuelle pour les calculs (ADR 0006), pas `RUN_NETWORK_ISOLATION=best_effort`.
 
 Protections réglables par variable d'environnement (valeurs par défaut dans `apps/api/src/industria_api/config.py`) : `MAX_BODY_MB` (2 Mo par requête, à relever pour de gros fichiers STEP), `MAX_ORGANIZATIONS_PER_USER` (3), `MAIL_MAX_PER_EMAIL` (3) et `MAIL_MAX_PER_IP` (20) par demi-heure, `INVITATIONS_PER_DAY` (20 par utilisateur ; 3 par destinataire).
 
