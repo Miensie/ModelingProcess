@@ -76,7 +76,7 @@ Ce moteur couvre seul les chapitres 4 à 7 et 11 du cours, soit l'essentiel du M
 |---|---|---|
 | `studies` | Ex-`twins` : nom, projet, organisation | Migration de renommage |
 | `study_versions` | Ex-`twin_versions` ; reçoit en tranche 1.1 une colonne `spec` (ModelSpec JSON validé), numéro, auteur, empreinte | Immuable (insert seulement, déjà le cas) |
-| `materials`, `material_versions`, `property_values` | Propriété, valeur ou loi, unité, domaine de validité (T, P), incertitude, **source obligatoire**, statut (publiée, personnelle, illustrative) | Bibliothèque publique (lecture pour tous) + bibliothèques d'organisation (RLS) |
+| `materials`, `material_versions` | Fiche complète en JSON validé : valeur, loi ou table, unité, domaine de validité (T, p…), incertitude, **source obligatoire** (migration 0011, [14](14-materiaux.md)) | Fiches d'organisation (RLS), versions immuables ; le catalogue public est un fichier de sim-core |
 | `datasets` | Mesures importées (CSV/XLSX) pour calibration et validation | |
 | `runs` | Étendu : moteur, image et version du moteur, ressources consommées, statut de confiance, clé des artefacts | |
 | `artifacts` | Fichiers en stockage objet liés à un run | |

@@ -2,10 +2,11 @@
 
 Chaleur stationnaire ou transitoire (diffusion : même équation, capacité 1), élasticité linéaire
 2D (contraintes ou déformations planes) et 3D, avec dilatation thermique (couplage séquentiel).
-Coefficients constants par domaine ; unités SI. Formes faibles du cours, §12.2 à §12.4.
+Coefficients par domaine, constants ou fonctions du champ ; la mécanique garde des constantes.
+Unités SI. Formes faibles du cours, §12.2 à §12.4.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -34,6 +35,9 @@ from engine_fem.geometry import Mesh
 
 FloatArray = npt.NDArray[np.float64]
 IntArray = npt.NDArray[np.int64]
+# État aux points d'intégration d'un domaine : « u » (champ), « t », « x », « y », « z », « aux ».
+State = Mapping[str, FloatArray]
+Coef = float | Callable[[State], FloatArray]
 
 
 class FemError(ValueError):
@@ -126,18 +130,32 @@ def _flux(v, w):  # type: ignore[no-untyped-def]
     return w.q * v
 
 
+@BilinearForm
+def _conduction_slope(u, v, w):  # type: ignore[no-untyped-def]
+    return w.dk * u * dot(w.grad_u, grad(v))
+
+
+@LinearForm
+def _conduction_flux(v, w):  # type: ignore[no-untyped-def]
+    return w.k * dot(w.grad_u, grad(v))
+
+
 @dataclass(frozen=True)
 class HeatProblem:
     """-div(k grad T) + c dT/dt = f. Frontières non citées : isolées (flux nul).
+
+    ``conductivity``, ``capacity`` et ``source`` : nombres, ou fonctions de l'état (``State``).
+    Les sources d'un même domaine s'ajoutent. ``auxiliary`` : autre champ offert aux
+    coefficients sous le nom « aux » (la température, pour une diffusion).
 
     ``temperature`` : valeur imposée ; ``convection`` : (h, T extérieure), flux h (T_ext - T) ;
     ``flux`` : flux entrant imposé. ``capacity`` (rho·cp, ou 1 pour la diffusion) absente :
     régime stationnaire. ``initial`` : par domaine, une sélection citée plus tard l'emporte aux
     nœuds communs (la pièce chaude sur le moule froid, à leur interface)."""
 
-    conductivity: Mapping[str, float]
-    capacity: Mapping[str, float] | None = None
-    source: Mapping[str, float] = field(default_factory=dict)
+    conductivity: Mapping[str, Coef]
+    capacity: Mapping[str, Coef] | None = None
+    source: Sequence[tuple[str, Coef]] = ()
     temperature: Mapping[str, float] = field(default_factory=dict)
     convection: Mapping[str, tuple[float, float]] = field(default_factory=dict)
     flux: Mapping[str, float] = field(default_factory=dict)
@@ -146,6 +164,7 @@ class HeatProblem:
     dt: float = 0.0
     probes: Mapping[str, Sequence[float]] = field(default_factory=dict)
     snapshots: Sequence[float] = ()
+    auxiliary: FloatArray | None = None  # degrés de liberté, même ordre d'éléments
 
 
 @dataclass(frozen=True)
@@ -155,28 +174,157 @@ class HeatResult:
     time_s: FloatArray  # [0] en stationnaire
     probes: dict[str, FloatArray]
     snapshots: dict[float, FloatArray]  # instants demandés -> degrés de liberté
+    lowest: FloatArray  # valeurs extrêmes de chaque degré de liberté sur tout le calcul
+    highest: FloatArray
 
     def at_vertices(self, dofs: FloatArray | None = None) -> FloatArray:
         v = self.values if dofs is None else dofs
         return np.asarray(v[self.basis.nodal_dofs[0]], dtype=np.float64)
 
 
+def volume_weights(basis: Basis) -> FloatArray:
+    """Intégrale de chaque fonction de base : poids @ u est l'intégrale du champ u."""
+    return np.asarray(_load.assemble(basis, f=1.0), dtype=np.float64)
+
+
+class _Nonlinear:
+    """Résidu et jacobienne de c(u) (u - u0)/dt - div(k(u) grad u) - s(u, t) = 0, hors frontières.
+
+    c est prise à mi-chemin de u0 et u : l'énergie stockée est alors juste à l'ordre 2 du pas."""
+
+    def __init__(self, d: Discretization, basis: Basis, p: HeatProblem) -> None:
+        self.d, self.basis, self.p = d, basis, p
+        self.shape = (len(d.mesh.cells), basis.X.shape[1])
+        self.fixed = dict(zip("xyz", np.asarray(basis.global_coordinates()), strict=False))
+        if p.auxiliary is not None:
+            self.fixed["aux"] = np.asarray(basis.interpolate(p.auxiliary))
+
+    def _on(self, name: str, coef: Coef, u: FloatArray, t: float, what: str) -> FloatArray:
+        if name not in self.d.mesh.domains:
+            raise FemError(f"{what} : sélection de domaines « {name} » inconnue")
+        cells = self.d.mesh.domains[name]
+        if not callable(coef):
+            return np.full((len(cells), self.shape[1]), coef)
+        state = {n: v[cells] for n, v in self.fixed.items()}
+        with np.errstate(all="ignore"):  # contrôlé juste après
+            out = coef(state | {"u": u[cells], "t": np.full((len(cells), self.shape[1]), t)})
+        if not np.isfinite(out).all():
+            raise FemError(f"{what} : la loi n'a pas de valeur finie dans « {name} »")
+        return out
+
+    def _property(
+        self, coefs: Mapping[str, Coef], u: FloatArray, t: float, what: str
+    ) -> FloatArray:
+        out = np.full(self.shape, np.nan)
+        for name, c in coefs.items():
+            out[self.d.mesh.domains.get(name, [])] = self._on(name, c, u, t, what)
+        if np.isnan(out).any():
+            raise FemError(f"{what} : des éléments n'ont pas de valeur (domaine non couvert)")
+        if (out <= 0).any():
+            raise FemError(f"{what} : valeur négative ou nulle atteinte pendant le calcul")
+        return out
+
+    def _source(self, u: FloatArray, t: float) -> FloatArray:
+        out = np.zeros(self.shape)
+        for name, c in self.p.source:
+            value = self._on(name, c, u, t, "source")
+            out[self.d.mesh.domains[name]] += value
+        return out
+
+    def system(
+        self, dofs: FloatArray, t: float, previous: FloatArray | None, dt: float, slope: bool
+    ) -> tuple[FloatArray, sp.csr_matrix | None]:
+        b, p = self.basis, self.p
+        field_ = b.interpolate(dofs)
+        u, grad_u = np.asarray(field_), np.asarray(field_.grad)
+        k = self._property(p.conductivity, u, t, "conductivité")
+        s = self._source(u, t)
+        load = -s
+        if previous is not None and p.capacity is not None:
+            old = np.asarray(b.interpolate(previous))
+            middle = (u + old) / 2
+            c = self._property(p.capacity, middle, t, "capacité")
+            load = load + c * (u - old) / dt
+        r = _conduction_flux.assemble(b, k=k, grad_u=grad_u) + _load.assemble(b, f=load)
+        if not slope:
+            return r, None
+        # Dérivées des lois par différence avant : jamais sous le champ (racine, log en C = 0).
+        h = 1e-6 * (float(np.abs(u).max()) or 1.0)
+        dk = (self._property(p.conductivity, u + h, t, "conductivité") - k) / h
+        reaction = -(self._source(u + h, t) - s) / h
+        if previous is not None and p.capacity is not None:
+            dc = (self._property(p.capacity, middle + h, t, "capacité") - c) / h
+            reaction = reaction + (c + dc * (u - old) / 2) / dt
+        jacobian = _conduction.assemble(b, k=k) + _mass.assemble(b, c=reaction)
+        if dk.any():
+            jacobian = jacobian + _conduction_slope.assemble(b, dk=dk, grad_u=grad_u)
+        return r, jacobian
+
+
+def _newton(
+    form: _Nonlinear,
+    start: FloatArray,
+    free: IntArray,
+    edges: tuple[sp.csr_matrix, FloatArray],
+    t: float = 0.0,
+    previous: FloatArray | None = None,
+    dt: float = 1.0,
+) -> FloatArray:
+    """Newton amorti ; ``start`` porte déjà les valeurs imposées."""
+    R, f = edges
+
+    def residual(v: FloatArray) -> FloatArray:
+        return np.asarray((form.system(v, t, previous, dt, False)[0] + R @ v - f)[free])
+
+    u = start.copy()
+    r = residual(u)
+    reason = ""
+    for _ in range(40):
+        _, J = form.system(u, t, previous, dt, True)
+        assert J is not None  # noqa: S101  # demandée juste au-dessus
+        try:
+            lu = spla.splu((J + R).tocsr()[free][:, free].tocsc())
+        except RuntimeError:  # matrice singulière
+            break
+        step = lu.solve(-r)
+        if not np.isfinite(step).all():
+            break
+        # Convergence quadratique : l'erreur qui reste est bien plus petite que cette correction.
+        if np.abs(step).max(initial=0.0) <= 1e-6 * np.abs(u).max():
+            u[free] += step
+            return u
+        damping = 1.0
+        while damping > 1e-3:
+            trial = u.copy()
+            trial[free] += damping * step
+            try:
+                r_trial = residual(trial)
+            except FemError as e:  # loi hors de son domaine de calcul : pas plus court
+                reason = f" ({e})"
+            else:
+                if np.linalg.norm(r_trial) < (1 - 1e-4 * damping) * np.linalg.norm(r):
+                    break
+            damping /= 2
+        else:
+            break
+        u, r = trial, r_trial
+    where = f"à t = {t:g} s" if previous is not None else "en régime stationnaire"
+    raise FemError(
+        f"le calcul non linéaire n'a pas convergé {where}{reason} : réduire le pas de temps, "
+        "ou vérifier les lois (une source qui croît avec le champ peut n'avoir aucun équilibre)"
+    )
+
+
 def solve_heat(d: Discretization, p: HeatProblem) -> HeatResult:
     basis = d.basis()
-    k = d.per_element(p.conductivity, "conductivité")
-    if (k <= 0).any():
-        raise FemError("la conductivité doit être strictement positive")
-    K = _conduction.assemble(basis, k=_at_quadrature(basis, k))
-    f = (
-        _load.assemble(
-            basis,
-            f=_at_quadrature(
-                basis, d.per_element({**dict.fromkeys(d.mesh.domains, 0.0), **p.source}, "source")
-            ),
-        )
-        if p.source
-        else np.zeros(basis.N)
-    )
+    coefficients: Iterable[Coef] = [
+        *p.conductivity.values(),
+        *(p.capacity or {}).values(),
+        *(c for _, c in p.source),
+    ]
+    linear = not any(callable(c) for c in coefficients)
+    form = _Nonlinear(d, basis, p)
+    f = np.zeros(basis.N)
     R = sp.csr_matrix((basis.N, basis.N))
     for name, (h, t_ext) in p.convection.items():
         fb = FacetBasis(d.skmesh, d.element(), facets=d.facets(name))
@@ -198,17 +346,30 @@ def solve_heat(d: Discretization, p: HeatProblem) -> HeatResult:
     probe = {
         n: basis.probes(np.asarray(pt, dtype=np.float64)[:, None]) for n, pt in p.probes.items()
     }
+    free = np.setdiff1d(np.arange(basis.N), fixed)
+    zero = np.zeros(form.shape)
+    if linear:  # matrices constantes, assemblées une fois
+        k = form._property(p.conductivity, zero, 0.0, "conductivité")
+        K = _conduction.assemble(basis, k=k)
+        if p.source:
+            f = f + _load.assemble(basis, f=form._source(zero, 0.0))
     if p.capacity is None:
-        T = np.asarray(solve(*condense(K + R, f, x=x, D=fixed)), dtype=np.float64)
-        return HeatResult(basis, T, np.zeros(1), {n: (P @ T).ravel() for n, P in probe.items()}, {})
+        if linear:
+            T = np.asarray(solve(*condense(K + R, f, x=x, D=fixed)), dtype=np.float64)
+        else:
+            # Départ : moyenne des valeurs imposées ou extérieures, dans le domaine des lois.
+            around = [*p.temperature.values(), *(t for _, t in p.convection.values())]
+            T = np.full(basis.N, float(np.mean(around)) if around else 0.0)
+            T[fixed] = x[fixed]
+            T = _newton(form, T, free, (R, f))
+        found = {n: np.asarray(P @ T).ravel() for n, P in probe.items()}
+        return HeatResult(basis, T, np.zeros(1), found, {}, T, T)
 
     if not (p.dt > 0 and p.t_end > 0):
         raise FemError("régime transitoire : indiquer un horizon et un pas de temps positifs")
     steps = round(p.t_end / p.dt)
     if steps > 100_000:
         raise FemError("plus de 100 000 pas de temps : augmenter le pas")
-    c = d.per_element(p.capacity, "capacité")
-    M = _mass.assemble(basis, c=_at_quadrature(basis, c))
     T = np.zeros(basis.N)
     for name, t0 in p.initial.items():
         if name not in d.mesh.domains:
@@ -216,20 +377,29 @@ def solve_heat(d: Discretization, p: HeatProblem) -> HeatResult:
         dofs = np.unique(basis.element_dofs[:, d.mesh.domains[name]])
         T[dofs] = t0
     T[fixed] = x[fixed]
-    free = np.setdiff1d(np.arange(basis.N), fixed)
-    A = (M / p.dt + K + R).tocsr()
-    lu = spla.splu(A[free][:, free].tocsc())  # matrices constantes : une seule factorisation
-    coupling = A[free][:, fixed] @ x[fixed]
+    if linear:
+        c = form._property(p.capacity, zero, 0.0, "capacité")
+        M = _mass.assemble(basis, c=c)
+        A = (M / p.dt + K + R).tocsr()
+        lu = spla.splu(A[free][:, free].tocsc())  # matrices constantes : une seule factorisation
+        coupling = A[free][:, fixed] @ x[fixed]
+    lowest, highest = T.copy(), T.copy()
     times = p.dt * np.arange(steps + 1, dtype=np.float64)
     history = {n: [float((P @ T)[0])] for n, P in probe.items()}
     wanted = {float(t): round(t / p.dt) for t in p.snapshots}
     snaps = {t: T.copy() for t, i in wanted.items() if i == 0}
     for i in range(1, steps + 1):
-        T[free] = lu.solve((M @ T / p.dt + f)[free] - coupling)
+        if linear:
+            T[free] = lu.solve((M @ T / p.dt + f)[free] - coupling)
+        else:
+            T = _newton(form, T, free, (R, f), float(times[i]), T.copy(), p.dt)
+        np.minimum(lowest, T, out=lowest)
+        np.maximum(highest, T, out=highest)
         for n, P in probe.items():
             history[n].append(float((P @ T)[0]))
         snaps.update({t: T.copy() for t, j in wanted.items() if j == i})
-    return HeatResult(basis, T, times, {n: np.array(v) for n, v in history.items()}, snaps)
+    found = {n: np.array(v) for n, v in history.items()}
+    return HeatResult(basis, T, times, found, snaps, lowest, highest)
 
 
 @BilinearForm

@@ -833,5 +833,352 @@
    "probes": [],
    "threshold": null
   }
+ },
+ {
+  "id": "barreau",
+  "title": "Barreau en inox chauffé dans la masse",
+  "description": "Source interne de chaleur, propriétés de l'inox 304L en fonction de la température, 2D transitoire.",
+  "spec": {
+   "kind": "fem",
+   "geometry": {
+    "dim": 2,
+    "unit": "m",
+    "shapes": [
+     {
+      "kind": "rectangle",
+      "id": "section",
+      "x": 0.0,
+      "y": 0.0,
+      "width": 0.02,
+      "height": 0.02
+     }
+    ],
+    "operations": [],
+    "selections": [
+     {
+      "kind": "domains",
+      "name": "acier",
+      "shapes": [
+       "section"
+      ]
+     },
+     {
+      "kind": "boundaries",
+      "name": "surface",
+      "of": [
+       "section"
+      ],
+      "box": null,
+      "exclude": []
+     }
+    ],
+    "mesh": {
+     "size_max": 0.001,
+     "size_min": null,
+     "order": 1,
+     "refinements": []
+    }
+   },
+   "element_order": 1,
+   "materials": [
+    {
+     "domains": "acier",
+     "conductivity": {
+      "expression": "y1*(0.08116+0.0001618*T/T1)",
+      "unit": "W/(cm*K)",
+      "parameters": {
+       "y1": {
+        "value": 1.0,
+        "unit": "W/(cm*K)",
+        "source": "material_db",
+        "reference": "inox-304l@1/conductivity"
+       },
+       "T1": {
+        "value": 1.0,
+        "unit": "K",
+        "source": "material_db",
+        "reference": "inox-304l@1/conductivity"
+       }
+      },
+      "source": "material_db",
+      "reference": "inox-304l@1/conductivity",
+      "valid": {
+       "T": [
+        298.15,
+        1700.0
+       ]
+      }
+     },
+     "density": {
+      "expression": "y1*(7.9841-0.00026506*T/T1-1.158e-07*(T/T1)**2)",
+      "unit": "g/cm**3",
+      "parameters": {
+       "y1": {
+        "value": 1.0,
+        "unit": "g/cm**3",
+        "source": "material_db",
+        "reference": "inox-304l@1/density"
+       },
+       "T1": {
+        "value": 1.0,
+        "unit": "K",
+        "source": "material_db",
+        "reference": "inox-304l@1/density"
+       }
+      },
+      "source": "material_db",
+      "reference": "inox-304l@1/density",
+      "valid": {
+       "T": [
+        298.15,
+        1700.0
+       ]
+      }
+     },
+     "heat_capacity": {
+      "expression": "y1*(0.1122+3.222e-05*T/T1)",
+      "unit": "cal/(g*K)",
+      "parameters": {
+       "y1": {
+        "value": 1.0,
+        "unit": "cal/(g*K)",
+        "source": "material_db",
+        "reference": "inox-304l@1/heat_capacity"
+       },
+       "T1": {
+        "value": 1.0,
+        "unit": "K",
+        "source": "material_db",
+        "reference": "inox-304l@1/heat_capacity"
+       }
+      },
+      "source": "material_db",
+      "reference": "inox-304l@1/heat_capacity",
+      "valid": {
+       "T": [
+        298.15,
+        1700.0
+       ]
+      }
+     },
+     "young": null,
+     "poisson": null,
+     "expansion": null
+    }
+   ],
+   "heat": {
+    "boundaries": [
+     {
+      "boundary": "surface",
+      "kind": "convection",
+      "value": {
+       "value": 30.0,
+       "unit": "degC",
+       "source": "illustrative",
+       "reference": ""
+      },
+      "h": {
+       "value": 2000.0,
+       "unit": "W/(m**2*K)",
+       "source": "illustrative",
+       "reference": ""
+      }
+     }
+    ],
+    "initial": [
+     {
+      "domains": "acier",
+      "value": {
+       "value": 30.0,
+       "unit": "degC",
+       "source": "illustrative",
+       "reference": ""
+      }
+     }
+    ],
+    "horizon": {
+     "value": 60.0,
+     "unit": "s",
+     "source": "illustrative",
+     "reference": ""
+    },
+    "step": {
+     "value": 1.0,
+     "unit": "s",
+     "source": "illustrative",
+     "reference": ""
+    },
+    "sources": [
+     {
+      "domains": "acier",
+      "value": {
+       "value": 20000000.0,
+       "unit": "W/m**3",
+       "source": "illustrative",
+       "reference": ""
+      }
+     }
+    ]
+   },
+   "mechanics": null,
+   "probes": [
+    {
+     "name": "centre",
+     "point": [
+      0.01,
+      0.01
+     ]
+    },
+    {
+     "name": "surface",
+     "point": [
+      0.0,
+      0.01
+     ]
+    }
+   ],
+   "threshold": null
+  }
+ },
+ {
+  "id": "catalyseur",
+  "title": "Diffusion et réaction dans un grain de catalyseur",
+  "description": "Section d'un grain cylindrique : le réactif diffuse et réagit, 2D transitoire.",
+  "spec": {
+   "kind": "fem",
+   "geometry": {
+    "dim": 2,
+    "unit": "m",
+    "shapes": [
+     {
+      "kind": "disk",
+      "id": "grain",
+      "x": 0.0,
+      "y": 0.0,
+      "radius": 0.002
+     }
+    ],
+    "operations": [],
+    "selections": [
+     {
+      "kind": "domains",
+      "name": "catalyseur",
+      "shapes": [
+       "grain"
+      ]
+     },
+     {
+      "kind": "boundaries",
+      "name": "surface",
+      "of": [
+       "grain"
+      ],
+      "box": null,
+      "exclude": []
+     }
+    ],
+    "mesh": {
+     "size_max": 0.0002,
+     "size_min": null,
+     "order": 1,
+     "refinements": []
+    }
+   },
+   "element_order": 2,
+   "materials": [
+    {
+     "domains": "catalyseur",
+     "conductivity": null,
+     "density": null,
+     "heat_capacity": null,
+     "diffusivity": {
+      "value": 1e-09,
+      "unit": "m**2/s",
+      "source": "illustrative",
+      "reference": ""
+     },
+     "young": null,
+     "poisson": null,
+     "expansion": null
+    }
+   ],
+   "heat": null,
+   "diffusion": {
+    "species": "A",
+    "unit": "mol/m**3",
+    "temperature": {
+     "value": 60.0,
+     "unit": "degC",
+     "source": "illustrative",
+     "reference": ""
+    },
+    "boundaries": [
+     {
+      "boundary": "surface",
+      "kind": "concentration",
+      "value": {
+       "value": 100.0,
+       "unit": "mol/m**3",
+       "source": "illustrative",
+       "reference": ""
+      },
+      "h": null
+     }
+    ],
+    "initial": [
+     {
+      "domains": "catalyseur",
+      "value": {
+       "value": 0.0,
+       "unit": "mol/m**3",
+       "source": "illustrative",
+       "reference": ""
+      }
+     }
+    ],
+    "sources": [
+     {
+      "domains": "catalyseur",
+      "value": {
+       "expression": "-k*C",
+       "unit": "mol/m**3/s",
+       "parameters": {
+        "k": {
+         "value": 0.001,
+         "unit": "1/s",
+         "source": "illustrative",
+         "reference": ""
+        }
+       },
+       "source": "illustrative",
+       "reference": ""
+      }
+     }
+    ],
+    "horizon": {
+     "value": 3000.0,
+     "unit": "s",
+     "source": "illustrative",
+     "reference": ""
+    },
+    "step": {
+     "value": 50.0,
+     "unit": "s",
+     "source": "illustrative",
+     "reference": ""
+    }
+   },
+   "mechanics": null,
+   "probes": [
+    {
+     "name": "centre",
+     "point": [
+      0.0,
+      0.0
+     ]
+    }
+   ],
+   "threshold": null
+  }
  }
 ]

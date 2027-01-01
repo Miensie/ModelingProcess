@@ -12,6 +12,7 @@ sans dimension. L'évaluation se fait en unités SI de base, avec NumPy.
 import ast
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import cache, lru_cache
 
 import numpy as np
 import numpy.typing as npt
@@ -67,17 +68,17 @@ class Expression:
     def evaluate(self, values: Mapping[str, npt.ArrayLike]) -> npt.NDArray[np.float64]:
         """Évalue avec des valeurs exprimées dans les unités déclarées ; rend l'unité ``unit``."""
         si = {
-            name: np.asarray(
-                UNITS.Quantity(np.asarray(values[name], dtype=np.float64), unit)
-                .to_base_units()
-                .magnitude,
-                dtype=np.float64,
-            )
+            name: np.asarray(values[name], dtype=np.float64) * _to_si(unit)
             for name, unit in self.variables.items()
         }
-        raw = _eval(self._tree, si)
-        scale = UNITS.Quantity(1.0, self.unit).to_base_units().magnitude
-        return np.asarray(raw / scale, dtype=np.float64)
+        return np.asarray(_eval(self._tree, si) / _to_si(self.unit), dtype=np.float64)
+
+
+@lru_cache(maxsize=1024)
+def _to_si(unit: str) -> float:
+    """Facteur vers les unités SI de base ; ``parse_expression`` a refusé les unités à décalage.
+    Mis en cache : un solveur évalue la même expression des milliers de fois."""
+    return float(UNITS.Quantity(1.0, unit).to_base_units().magnitude)
 
 
 def parse_expression(text: str, unit: str, variables: Mapping[str, str]) -> Expression:
@@ -114,6 +115,7 @@ def _pretty(q: pint.Quantity) -> str:
     return f"[{q.to_base_units().units:~}]" if not q.dimensionless else "[sans dimension]"
 
 
+@cache
 def _constant(name: str) -> pint.Quantity:
     return UNITS.Quantity(1.0, CONSTANTS[name]).to_base_units()
 

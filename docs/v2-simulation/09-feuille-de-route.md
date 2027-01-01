@@ -35,7 +35,41 @@ Depuis l'ADR 0003, le MVP couvre la phase 1 du prompt et la partie linéaire de 
 
 La somme des tranches donne environ 33 à 45 semaines, soit 8 à 11 mois. Si tu veux montrer quelque chose plus tôt, une **version intermédiaire** est possible après la tranche 1.5 (moteur 1D complet, interface minimale) pour recueillir des retours, sans attendre la 3D.
 
-## 3. Pratiques de développement (toutes phases)
+## 3. État au 2026-12-30 et ordre des lots
+
+Demande du 2026-12-30 : terminer le contenu avant de revenir au déploiement. État mesuré sur le code, module par module :
+
+| Module du prompt | Fait | Manque |
+|---|---|---|
+| 1. AI Modeling Studio | description → étude exécutable, questions, hypothèses, valeurs jamais inventées | banc d'essai élargi |
+| 2. Geometry Studio | 2D/3D, 5 primitives, booléens, import STEP, sélections, vue 3D | éditeur graphique, dimensions variables, assemblage guidé |
+| 3. Matériaux | catalogue public sourcé, versions, domaines de validité, lois en température, fiches d'organisation ([14](14-materiaux.md)) | liquides, cinétiques et rhéologies publiques |
+| 4. Physics Studio | chaleur, diffusion et réaction-diffusion 1D, 2D et 3D, sources, propriétés f(T), champs transitoires ([15](15-physique-2d-3d.md)) ; cinétique ; thermoélasticité 2D/3D | couplage fort chaleur et matière, viscoélasticité, fluides |
+| 5. Moteurs | SciPy, scikit-fem, Gmsh, runs isolés | FEniCSx, OpenFOAM ; études fréquentielles |
+| 6. Process Simulation | rien | tout le module |
+| 7. Résultats | courbes, champs 2D/3D, comparaison, CSV, PDF | coupes, isosurfaces, sondes, profils, animation, export VTK |
+| 8. Optimisation et plans | six analyses ([13](13-analyses.md)) | facteurs géométriques |
+| 9. Copilote | outils structurés, journal, lancement d'études et d'analyses | agents spécialisés, propositions d'expériences, second fournisseur |
+| 10. Projets et équipes | versions, historique, rôles, invitations, dossier PDF | partage d'un projet, bibliothèques personnelles |
+| §10 Offre | crédits par calcul | formules et paiement |
+| Phases 5 et 6 | rien | dynamique moléculaire, calcul atomique, jumeau numérique |
+
+Ordre retenu ; chaque lot se termine par des tests scientifiques et une démonstration exécutée :
+
+1. ✔ Analyses (module 8).
+2. ✔ Base de matériaux (module 3), dont dépendent les lots suivants.
+3. ✔ Physique 2D/3D : sources, propriétés f(T), diffusion, champs transitoires (module 4).
+4. Résultats : coupes, isosurfaces, sondes, animation, export VTK ; dimensions variables (modules 7 et 2).
+5. Éditeur de géométrie (module 2).
+6. Simulation de procédés : flowsheets, équipements, bilans, thermodynamique (module 6).
+7. Copilote : agents spécialisés, propositions d'expériences, second fournisseur (module 9).
+8. Partage et bibliothèques personnelles, puis formules et paiement (module 10, §10).
+9. Viscoélasticité, fluides, études fréquentielles (modules 4 et 5).
+10. Matériaux avancés, puis jumeau numérique (phases 5 et 6).
+
+La licence de chaque nouveau moteur est vérifiée avant son ajout.
+
+## 4. Pratiques de développement (toutes phases)
 
 - Une tranche = une branche, des tests unitaires, des tests scientifiques, des tests d'intégration, une démonstration exécutée.
 - Le prompt l'exige et je le maintiens : aucun bouton fictif, aucun résultat simulé artificiellement ; une fonctionnalité non branchée sur un moteur réel n'apparaît pas, ou porte la mention « expérimental ».

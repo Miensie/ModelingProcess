@@ -6,10 +6,19 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from engine_fem.study import FemStudy
+from engine_fem.study import FemStudy, fem_engine
+from engine_fem.study import available_responses as fem_responses
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field, StringConstraints, ValidationError
+from sim_core.analysis import (
+    ANALYSIS,
+    Available,
+    available_responses,
+    core_engine,
+    problems,
+)
 from sim_core.contract import Model
+from sim_core.materials import check_quantity
 from sim_core.solver import MAX_POINTS, ParameterError, SolverSettings, ValidatedInputs, validate
 from sim_core.spec import (
     LibraryModelRef,
@@ -18,14 +27,15 @@ from sim_core.spec import (
     Source,
     assess,
     illustrative,
+    sourced,
     with_value,
 )
 from sim_core.spec import Study as SpecStudy
 from sqlalchemy import func, select, text
 
-from industria_api import audit, report
+from industria_api import audit, materials, report
 from industria_api.config import get_settings
-from industria_api.deps import OrgContext, now, require
+from industria_api.deps import OrgContext, listed, now, require, unprocessable
 from industria_api.i18n import tr, tr_any
 from industria_api.library import ModelCard, card, get_model
 from industria_api.security import Permission
@@ -98,6 +108,8 @@ class ScenarioIn(BaseModel):
     overrides: Values = {}
     initial_state: Values = {}
     settings: SettingsIn = SettingsIn()
+    # Analyse autour de ces valeurs (sim_core.analysis) ; absente : un seul calcul.
+    analysis: dict[str, Any] | None = None
 
 
 class VersionOut(BaseModel):
@@ -134,6 +146,7 @@ class ScenarioOut(BaseModel):
     overrides: dict[str, float]
     initial_state: dict[str, float]
     settings: dict[str, Any]
+    analysis: dict[str, Any] | None
     created_at: datetime
 
 
@@ -273,6 +286,7 @@ def _scenario_out(s: Scenario) -> ScenarioOut:
         overrides=s.overrides,
         initial_state=s.initial_state,
         settings=s.settings,
+        analysis=s.analysis,
         created_at=s.created_at,
     )
 
@@ -303,7 +317,11 @@ def _sources_of(v: StudyVersion) -> dict[str, dict[str, str]]:
 
 
 def _value_sources(
-    model: Model, body: VersionIn, inputs: ValidatedInputs, previous: StudyVersion | None
+    ctx: OrgContext,
+    model: Model,
+    body: VersionIn,
+    inputs: ValidatedInputs,
+    previous: StudyVersion | None,
 ) -> dict[str, dict[str, str]]:
     given = body.parameters | body.initial_state
     old = (previous.parameters | previous.initial_state) if previous else {}
@@ -329,7 +347,10 @@ def _value_sources(
             ref = f"valeur par défaut du modèle {model.id} v{model.version}"
             entry = {"source": Source.ASSUMPTION.value, "reference": ref}
         try:
-            Quantity.model_validate({"value": value, "unit": variables[name].unit, **entry})
+            q = Quantity.model_validate({"value": value, "unit": variables[name].unit, **entry})
+            if q.source is Source.MATERIAL_DB and name in body.sources:
+                if (problem := check_quantity(q, materials.lookup(ctx))) is not None:
+                    problems.append(f"{name} : {problem}")
         except ValidationError as e:
             problems.append(f"{name} : {e.errors()[0]['msg'].removeprefix('Value error, ')}")
         sources[name] = entry
@@ -348,7 +369,7 @@ def _new_version(
 ) -> StudyVersion:
     try:
         inputs = validate(model, body.parameters, body.initial_state)
-        sources = _value_sources(model, body, inputs, previous)
+        sources = _value_sources(ctx, model, body, inputs, previous)
     except ParameterError as e:
         raise _invalid(e) from e
     version = StudyVersion(
@@ -459,15 +480,7 @@ def _parse_spec(data: dict[str, Any]) -> Spec:
             return FemStudy.model_validate(data)
         return ModelSpec.model_validate(data)
     except ValidationError as e:
-        problems = [
-            f"{'.'.join(map(str, err['loc'])) or 'spec'} : "
-            f"{err['msg'].removeprefix('Value error, ')}"
-            for err in e.errors()[:20]
-        ]
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            {"message": "Spécification invalide.", "problems": problems},
-        ) from e
+        raise unprocessable("Spécification invalide.", listed(e, "spec")) from e
 
 
 def _kind(spec: Spec) -> str:
@@ -508,6 +521,7 @@ def _spec_version(
 def create_spec_study(project_id: uuid.UUID, body: SpecStudyIn, ctx: Editor) -> StudyOut:
     _project(ctx, project_id)
     spec = _parse_spec(body.spec)
+    materials.check(ctx, spec)
     study = Study(
         organization_id=ctx.org_id,
         project_id=project_id,
@@ -544,6 +558,7 @@ def create_spec_version(study_id: uuid.UUID, body: SpecVersionIn, ctx: Editor) -
                 "problems": [f"une nouvelle version garde le type de l'étude ({study.model_id})"],
             },
         )
+    materials.check(ctx, spec)
     previous = _versions(ctx, study.id)[0]
     return _version_out(_spec_version(ctx, study, spec, previous.number + 1, body.comment))
 
@@ -551,17 +566,14 @@ def create_spec_version(study_id: uuid.UUID, body: SpecVersionIn, ctx: Editor) -
 def _scenario_spec(version: StudyVersion, overrides: dict[str, float]) -> Spec:
     """Spécification de la version avec les valeurs du scénario (source « user »)."""
     spec = _parse_spec(version.spec or {})
-    problems = []
+    bad = []
     for path, value in overrides.items():
         try:
             spec = with_value(spec, path, value)
         except (ValueError, ValidationError) as e:
-            problems.append(f"{path} : {str(e).splitlines()[0]}")
-    if problems:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT,
-            {"message": "Entrées invalides.", "problems": problems},
-        )
+            bad.append(f"{path} : {str(e).splitlines()[0]}")
+    if bad:
+        raise unprocessable("Entrées invalides.", bad)
     return spec
 
 
@@ -586,33 +598,11 @@ def delete_study(study_id: uuid.UUID, ctx: Editor) -> None:
 def create_scenario(version_id: uuid.UUID, body: ScenarioIn, ctx: Editor) -> ScenarioOut:
     version = _version(ctx, version_id)
     _study(ctx, version.study_id)  # étude non supprimée
-    if version.spec is not None:
-        if body.initial_state:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT,
-                {
-                    "message": "Entrées invalides.",
-                    "problems": [
-                        "étude avancée : modifier les valeurs par leur chemin (overrides)"
-                    ],
-                },
-            )
-        _scenario_spec(version, body.overrides)
-        return _add_scenario(ctx, version, body)
-    model = get_model(version.model_id, version.model_version)
-    try:
-        validate(
-            model,
-            version.parameters | body.overrides,
-            version.initial_state | body.initial_state,
-            SolverSettings(**body.settings.model_dump()),
+    if version.spec is not None and body.initial_state:
+        raise unprocessable(
+            "Entrées invalides.",
+            ["étude avancée : modifier les valeurs par leur chemin (overrides)"],
         )
-    except ParameterError as e:
-        raise _invalid(e) from e
-    return _add_scenario(ctx, version, body)
-
-
-def _add_scenario(ctx: OrgContext, version: StudyVersion, body: ScenarioIn) -> ScenarioOut:
     scenario = Scenario(
         organization_id=ctx.org_id,
         study_version_id=version.id,
@@ -622,6 +612,9 @@ def _add_scenario(ctx: OrgContext, version: StudyVersion, body: ScenarioIn) -> S
         settings=body.settings.model_dump(),
         created_by=ctx.user.id,
     )
+    spec, _ = _resolved(version, scenario)
+    if body.analysis is not None:
+        scenario.analysis = _checked_analysis(spec, body.analysis)
     ctx.db.add(scenario)
     ctx.db.flush()
     audit.record(
@@ -645,6 +638,63 @@ def list_scenarios(study_id: uuid.UUID, ctx: Viewer) -> list[ScenarioOut]:
         .order_by(Scenario.created_at.desc())
     )
     return [_scenario_out(s) for s in rows]
+
+
+# --- Analyses autour d'une étude (sim_core.analysis) ------------------------------------------
+
+
+def _available(spec: Spec) -> list[Available]:
+    return fem_responses(spec) if isinstance(spec, FemStudy) else available_responses(spec)
+
+
+def _checked_analysis(spec: Spec, data: dict[str, Any]) -> dict[str, Any]:
+    try:
+        analysis = ANALYSIS.validate_python(data)
+    except ValidationError as e:
+        raise unprocessable("Analyse invalide.", listed(e, "analysis")) from e
+    if found := problems(spec, analysis, _available(spec)):
+        raise unprocessable("Analyse invalide.", found)
+    return ANALYSIS.dump_python(analysis, mode="json")  # type: ignore[no-any-return]
+
+
+class FactorOption(BaseModel):
+    path: str
+    unit: str
+    value: float
+
+
+class ResponseOption(BaseModel):
+    name: str
+    unit: str
+    series: bool  # vrai : statistique d'une série (finale, min, max, moyenne)
+
+
+class AnalysisOptions(BaseModel):
+    factors: list[FactorOption]
+    responses: list[ResponseOption]
+    convergence: list[str]  # « mesh », « time_step » : ce qui peut être raffiné
+    calibration: bool
+
+
+@router.get("/study-versions/{version_id}/analysis-options")
+def analysis_options(version_id: uuid.UUID, ctx: Viewer) -> AnalysisOptions:
+    """Grandeurs à faire varier et réponses d'une version, sans lancer de calcul."""
+    version = _version(ctx, version_id)
+    empty = Scenario(overrides={}, initial_state={}, settings=SettingsIn().model_dump())
+    spec, _ = _resolved(version, empty)
+    engine = fem_engine(spec) if isinstance(spec, FemStudy) else core_engine(spec)
+    return AnalysisOptions(
+        factors=[
+            FactorOption(path=path, unit=q.unit, value=q.value)
+            for path, q in sourced(spec)
+            if isinstance(q, Quantity)
+        ],
+        responses=[
+            ResponseOption(name=a.name, unit=a.unit, series=a.series) for a in _available(spec)
+        ],
+        convergence=list(engine.levels),
+        calibration=isinstance(spec, ModelSpec),
+    )
 
 
 # --- Crédits de calcul (1 crédit = 1 vCPU-heure) ----------------------------------------------
@@ -749,47 +799,46 @@ def start_run(scenario_id: uuid.UUID, ctx: Runner) -> RunSummary:
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Trop de runs en cours pour votre organisation. Patientez.",
         )
+    spec, inputs = _resolved(version, scenario)
+    if scenario.analysis is not None:
+        inputs["analysis"] = scenario.analysis
+    heavy = isinstance(spec, FemStudy) or scenario.analysis is not None
+    run = SimulationRun(
+        organization_id=ctx.org_id,
+        scenario_id=scenario.id,
+        status="queued",
+        queue="heavy" if heavy else "fast",
+        model_id=version.model_id,
+        model_version=version.model_version,
+        requested_by=ctx.user.id,
+        inputs=inputs,
+    )
+    return _queued(ctx, run)
+
+
+def _resolved(version: StudyVersion, scenario: Scenario) -> tuple[Spec, dict[str, Any]]:
+    """Spécification complète du scénario, et entrées à enregistrer avec le run."""
     if version.spec is not None:
         spec = _scenario_spec(version, scenario.overrides)
-        run = SimulationRun(
-            organization_id=ctx.org_id,
-            scenario_id=scenario.id,
-            status="queued",
-            queue="heavy" if isinstance(spec, FemStudy) else "fast",
-            model_id=version.model_id,
-            model_version=version.model_version,
-            requested_by=ctx.user.id,
-            inputs={"spec": spec.model_dump(mode="json")},
-        )
-        return _queued(ctx, run)
+        return spec, {"spec": spec.model_dump(mode="json")}
     model = get_model(version.model_id, version.model_version)
-    settings = SolverSettings(**scenario.settings)
     try:
         inputs = validate(
             model,
             version.parameters | scenario.overrides,
             version.initial_state | scenario.initial_state,
-            settings,
+            SolverSettings(**scenario.settings),
         )
     except ParameterError as e:
         raise _invalid(e) from e
-    run = SimulationRun(
-        organization_id=ctx.org_id,
-        scenario_id=scenario.id,
-        status="queued",
-        model_id=model.id,
-        model_version=model.version,
-        requested_by=ctx.user.id,
-        inputs={
-            "parameters": inputs.parameters,
-            "initial_state": inputs.initial_state,
-            "settings": scenario.settings
-            | {"horizon_s": inputs.horizon_s, "method": inputs.method},
-            # Spécification complète du run, avec la source de chaque valeur (traçabilité).
-            "spec": _run_spec(model, version, scenario, inputs).model_dump(mode="json"),
-        },
-    )
-    return _queued(ctx, run)
+    library_spec = _run_spec(model, version, scenario, inputs)
+    return library_spec, {
+        "parameters": inputs.parameters,
+        "initial_state": inputs.initial_state,
+        "settings": scenario.settings | {"horizon_s": inputs.horizon_s, "method": inputs.method},
+        # Spécification complète du run, avec la source de chaque valeur (traçabilité).
+        "spec": library_spec.model_dump(mode="json"),
+    }
 
 
 def _queued(ctx: OrgContext, run: SimulationRun) -> RunSummary:
@@ -827,6 +876,7 @@ def list_runs(scenario_id: uuid.UUID, ctx: Viewer) -> list[RunSummary]:
 
 class StudyRun(RunSummary):
     scenario_name: str
+    analysis: str | None  # type d'analyse ; None pour un calcul simple, seul comparable
 
 
 @router.get("/studies/{study_id}/runs")
@@ -834,14 +884,17 @@ def list_study_runs(study_id: uuid.UUID, ctx: Viewer) -> list[StudyRun]:
     """Runs de tous les scénarios de l'étude, les plus récents d'abord (choix d'une comparaison)."""
     study = _study(ctx, study_id)
     rows = ctx.db.execute(
-        select(SimulationRun, Scenario.name)
+        select(SimulationRun, Scenario.name, Scenario.analysis["kind"].astext)
         .join(Scenario, Scenario.id == SimulationRun.scenario_id)
         .join(StudyVersion, StudyVersion.id == Scenario.study_version_id)
         .where(StudyVersion.study_id == study.id)
         .order_by(SimulationRun.queued_at.desc())
         .limit(100)
     )
-    return [StudyRun(**_run_summary(r).model_dump(), scenario_name=name) for r, name in rows]
+    return [
+        StudyRun(**_run_summary(r).model_dump(), scenario_name=name, analysis=kind)
+        for r, name, kind in rows
+    ]
 
 
 @router.get("/runs/{run_id}")
@@ -882,6 +935,8 @@ def export_run_csv(
     r = _run(ctx, run_id)
     if r.status != "succeeded" or r.result is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Ce run n'a pas de résultat à exporter.")
+    if "analysis" in r.result:
+        return _csv_response(r.id, sep, *report.analysis_rows(r.result["analysis"]))
     # Ordre du modèle : JSONB ne conserve pas l'ordre des clés.
     names = (
         sorted(r.result["series"])
@@ -889,22 +944,35 @@ def export_run_csv(
         else [v.name for v in get_model(r.model_id, r.model_version).states]
     )
     units = r.result["units"]
-    buffer = io.StringIO()
-    # Uniquement des nombres et des noms de séries (bibliothèque, ou noms validés de la spec) :
-    # pas de risque d'injection de formule à l'ouverture dans un tableur.
-    semicolon = sep == "semicolon"
-    writer = csv.writer(buffer, delimiter=";" if semicolon else ",")
-    # Le format point-virgule vise Excel en français : virgule décimale.
-    num = (lambda x: repr(x).replace(".", ",")) if semicolon else repr
     spatial = "position_m" in r.result
     axis = r.result["position_m"] if spatial else r.result["time_s"]
-    writer.writerow(["x [m]" if spatial else "t [s]", *(f"{n} [{units[n]}]" for n in names)])
-    for i, t in enumerate(axis):
-        writer.writerow([num(t), *(num(r.result["series"][n][i]) for n in names)])
+    return _csv_response(
+        r.id,
+        sep,
+        ["x [m]" if spatial else "t [s]", *(f"{n} [{units[n]}]" for n in names)],
+        [[t, *(r.result["series"][n][i] for n in names)] for i, t in enumerate(axis)],
+    )
+
+
+def _csv_response(run_id: uuid.UUID, sep: str, head: list[str], rows: list[list[Any]]) -> Response:
+    # Uniquement des nombres et des noms validés (bibliothèque, chemins et séries de la spec) :
+    # pas de risque d'injection de formule à l'ouverture dans un tableur.
+    semicolon = sep == "semicolon"
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, delimiter=";" if semicolon else ",")
+    writer.writerow(head)
+
+    def cell(x: Any) -> str:
+        if x is None or isinstance(x, str):
+            return x or ""
+        # Le format point-virgule vise Excel en français : virgule décimale.
+        return repr(x).replace(".", ",") if semicolon else repr(x)
+
+    writer.writerows([cell(x) for x in row] for row in rows)
     return Response(
         buffer.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="run-{r.id}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="run-{run_id}.csv"'},
     )
 
 
@@ -923,8 +991,11 @@ def export_run_report(run_id: uuid.UUID, ctx: Viewer) -> Response:
         "org": org.name,
         "confidence": confidence.label,
         "reasons": confidence.reasons,
+        "materials": (
+            materials.citations(ctx, _parse_spec(r.inputs["spec"])) if "spec" in r.inputs else []
+        ),
     }
-    if _advanced(r.model_id):
+    if _advanced(r.model_id) or "analysis" in r.result:
         html = report.build_spec_html(r, _parse_spec(r.inputs["spec"]), **names)
     else:
         html = report.build_html(r, get_model(r.model_id, r.model_version), **names)

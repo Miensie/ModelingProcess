@@ -10,13 +10,23 @@ le worker si les rapports s'alourdissent (plusieurs runs, nombreuses courbes).
 import base64
 from datetime import UTC, datetime
 from html import escape
-from typing import Any, TypedDict, Unpack, cast
+from typing import Any, NotRequired, TypedDict, Unpack, cast
 
 import numpy as np
 import numpy.typing as npt
 from engine_fem.study import FemStudy
 from sim_core.contract import Model, Variable
-from sim_core.spec import Diffusion1D, Heat1D, Kinetics, Law, ModelSpec, Source, sourced
+from sim_core.models import LIBRARY
+from sim_core.spec import (
+    Diffusion1D,
+    Heat1D,
+    Kinetics,
+    Law,
+    LibraryModelRef,
+    ModelSpec,
+    Source,
+    sourced,
+)
 from weasyprint import HTML
 
 from industria_api.i18n import LOCALE, tr
@@ -128,6 +138,7 @@ class Names(TypedDict):
     org: str
     confidence: str
     reasons: list[str]  # pourquoi ce statut de confiance
+    materials: NotRequired[list[list[str]]]  # grandeur, fiche, source d'origine, validité
 
 
 def _source(source: Source, reference: str) -> str:
@@ -158,20 +169,37 @@ def _meta(run: SimulationRun, model: str, names: Names) -> list[list[str]]:
     ]
 
 
+def _materials(rows: list[list[str]]) -> str:
+    if not rows:
+        return ""
+    head = ["Grandeur", "Fiche", "Source d'origine", "Validité"]
+    cells = [[_mono(path), *map(escape, rest)] for path, *rest in rows]
+    return _table("Propriétés tirées de la base de matériaux", head, cells, "text")
+
+
 def _warnings(run: SimulationRun) -> str:
     messages = tuple(w["message"] for w in run.warnings or [])
     return _items("Avertissements", messages) if messages else ""
 
 
-def _uncertainty(reasons: list[str]) -> str:
-    return _items(
-        "Incertitudes",
-        (
-            "Résolution unique : ni les incertitudes ni la convergence du maillage et du pas de "
-            "temps n'ont été évaluées pour ce run.",
-            *reasons,
-        ),
+EVALUATED = {  # ce que chaque analyse dit, ou ne dit pas, de la fiabilité du résultat
+    None: "Résolution unique : ni les incertitudes ni la convergence du maillage et du pas de "
+    "temps n'ont été évaluées pour ce run.",
+    "uncertainty": "L'incertitude évaluée est celle des grandeurs tirées, supposées "
+    "indépendantes ; l'erreur numérique et celle du modèle ne sont pas comprises.",
+    "convergence": "L'erreur évaluée est numérique, pour une seule réponse ; l'incertitude des "
+    "données et celle du modèle ne sont pas comprises.",
+    "calibration": "Les intervalles viennent du seul écart aux mesures ; le modèle calé reste à "
+    "valider sur d'autres essais.",
+}
+
+
+def _uncertainty(reasons: list[str], analysis: str | None = None) -> str:
+    fallback = (
+        "Ni l'incertitude des données ni la convergence numérique n'ont été évaluées par cette "
+        "analyse."
     )
+    return _items("Incertitudes", (EVALUATED.get(analysis, fallback), *reasons))
 
 
 def _page(scenario: str, body: str) -> str:
@@ -185,6 +213,7 @@ def _page(scenario: str, body: str) -> str:
     @bottom-right {{ content: counter(page) " / " counter(pages); font-size: 8pt; }} }}
   body {{ font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; color: #0b1220; }}
   h1 {{ font-size: 17pt; margin: 0 0 4mm; }} h2 {{ font-size: 12.5pt; margin: 6mm 0 2mm; }}
+  h3 {{ font-size: 10.5pt; margin: 4mm 0 1mm; }}
   table {{ border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; }}
   caption {{ text-align: left; font-weight: bold; margin-bottom: 1mm; }}
   th, td {{ border-bottom: 0.5pt solid #94a3b8; padding: 1mm 2mm; text-align: left; }}
@@ -311,6 +340,7 @@ def build_html(
 {_warnings(run)}
 <h2>{tr("Entrées")}</h2>
 {_table("Paramètres" if spatial else "Paramètres et conditions initiales", INPUT_HEAD, values)}
+{_materials(names.get("materials", []))}
 <p>{horizon}{s["n_points"]} points.</p>
 <h2>{tr("Résultats")}</h2>
 {_table("Grandeurs calculées", ["Grandeur", "Valeur", "Unité"], computed) if computed else ""}
@@ -339,15 +369,24 @@ DIAGNOSTICS = {
     "elements": "Éléments du maillage",
     "nodes": "Nœuds du maillage",
     "mesh_quality_min": "Qualité minimale des éléments (0 à 1)",
+    "runs": "Nombre de calculs",
 }
 OUTPUTS = {  # unités SI rendues par les moteurs
     "T_min": ("Température minimale", "K"),
     "T_max": ("Température maximale", "K"),
+    "C_min": ("Concentration minimale", ""),  # unité déclarée par l'étude
+    "C_max": ("Concentration maximale", ""),
+    "C_mean": ("Concentration moyenne", ""),
     "t_threshold": ("Temps de franchissement du seuil", "s"),
     "displacement_max": ("Déplacement maximal", "m"),
     "von_mises_max": ("Contrainte de von Mises maximale", "Pa"),
 }
-FIELDS = {"T": "Température", "u": "Déplacement", "von_mises": "Contrainte de von Mises"}
+FIELDS = {
+    "T": "Température",
+    "C": "Concentration",
+    "u": "Déplacement",
+    "von_mises": "Contrainte de von Mises",
+}
 ASSUMPTION_STATUS = {"proposed": "proposée", "validated": "validée", "rejected": "rejetée"}
 MAX_TRIANGLES = 20_000
 VIRIDIS = (  # 12 classes, lisible en niveaux de gris
@@ -362,12 +401,33 @@ def _physics(spec: ModelSpec | FemStudy) -> tuple[list[str], list[str], list[str
     if isinstance(spec, FemStudy):
         eq, hyp, limits = [], [], []
         if spec.heat:
-            eq.append("∇·(k ∇T) = 0" if spec.heat.horizon is None else "ρ cp ∂T/∂t = ∇·(k ∇T)")
+            q = " + q" * bool(spec.heat.sources)
+            steady = spec.heat.horizon is None
+            eq.append(f"∇·(k ∇T){q} = 0" if steady else f"ρ cp ∂T/∂t = ∇·(k ∇T){q}")
             hyp += [
-                "Propriétés constantes dans chaque domaine.",
-                "Ni source interne de chaleur, ni changement de phase, ni rayonnement.",
+                "Ni changement de phase, ni rayonnement."
+                if q
+                else "Ni source interne de chaleur, ni changement de phase, ni rayonnement.",
                 "Contact thermique parfait entre domaines voisins.",
             ]
+        if mass := spec.diffusion:
+            rate = " + r" * bool(mass.sources)
+            eq.append(f"∇·(D ∇C){rate} = 0" if mass.horizon is None else f"∂C/∂t = ∇·(D ∇C){rate}")
+            hyp += [
+                "Diffusion de Fick : une seule espèce, sans convection dans le milieu.",
+                "Concentration continue entre domaines voisins (pas d'équilibre de partage).",
+                "La température agit sur la diffusion, sans effet en retour."
+                if spec.heat
+                else "Température uniforme et constante.",
+            ]
+        if spec.heat or spec.diffusion:
+            laws = any(isinstance(p, Law) for _, p in sourced(spec))
+            hyp.append(
+                "Lois évaluées en chaque point ; système non linéaire résolu par la méthode de "
+                "Newton."
+                if laws
+                else "Propriétés constantes dans chaque domaine."
+            )
         if spec.mechanics:
             eq += ["∇·σ = 0", "ε = ½ (∇u + ∇uᵀ)"]
             eq.append("σ = D (ε − α (T − T_ref) I)" if spec.heat else "σ = D ε")
@@ -383,7 +443,10 @@ def _physics(spec: ModelSpec | FemStudy) -> tuple[list[str], list[str], list[str
             )
         return eq, hyp, limits
     m = spec.model
-    if isinstance(m, Heat1D | Diffusion1D):
+    if isinstance(m, LibraryModelRef):
+        model = LIBRARY[m.model_id]
+        return list(model.equations), list(model.assumptions), list(model.limits)
+    if not isinstance(m, Kinetics):
         n = {"slab": 0, "cylinder": 1, "sphere": 2}[m.geometry]
         hyp = ["Transport dans une seule direction (épaisseur ou rayon)."]
         if isinstance(m, Heat1D):
@@ -394,16 +457,156 @@ def _physics(spec: ModelSpec | FemStudy) -> tuple[list[str], list[str], list[str
             eq.append("C₂ / C₁ = S₂ / S₁")
             hyp.append("Équilibre de partage instantané entre couches voisines.")
         return eq, [*hyp, "Diffusion de Fick, température uniforme et constante."], []
-    if isinstance(m, Kinetics):
-        reactions = [
-            f"r{i} = {r.rate.expression}   ({r.equation})" for i, r in enumerate(m.reactions, 1)
+    reactions = [
+        f"r{i} = {r.rate.expression}   ({r.equation})" for i, r in enumerate(m.reactions, 1)
+    ]
+    return (
+        ["dCᵢ/dt = Σⱼ νᵢⱼ rⱼ(C, T)", *reactions],
+        ["Milieu homogène, de volume constant : concentrations et température uniformes."],
+        [],
+    )
+
+
+# --- Analyses (sim_core.analysis) ----------------------------------------------------------------
+
+ANALYSES = {
+    "design": "Plan d'expériences numériques",
+    "sensitivity": "Analyse de sensibilité",
+    "uncertainty": "Propagation des incertitudes",
+    "optimization": "Optimisation",
+    "convergence": "Convergence numérique",
+    "calibration": "Calage sur des mesures",
+}
+STATS = {
+    "final": "valeur finale",
+    "min": "minimum",
+    "max": "maximum",
+    "mean": "moyenne",
+}
+SIGNS = {"at_most": "≤", "at_least": "≥"}
+
+
+def _response(r: dict[str, Any]) -> str:
+    name = tr(OUTPUTS[r["name"]][0]) if r["name"] in OUTPUTS else tr(r["name"])
+    return f"{name}, {tr(STATS[r['stat']])}" if r["stat"] in STATS else name
+
+
+def analysis_rows(a: dict[str, Any]) -> tuple[list[str], list[list[Any]]]:
+    """Tableau exporté en CSV : un calcul par ligne ; valeurs calées pour un calage."""
+    if a["kind"] == "calibration":
+        keys = ["path", "unit", "start", "value", "std", "low", "high"]
+        return keys, [[v[k] for k in keys] for v in a["values"]]
+    y = [f"{_response(r)} [{r['unit']}]" for r in a["responses"]]
+    if a["kind"] == "convergence":
+        return [tr("Raffinement"), *y], [[v["factor"], v["value"]] for v in a["levels"]]
+    head = [f"{f['path']} [{f['unit']}]" for f in a["factors"]]
+    return [*head, *y], [[*x, *row] for x, row in zip(a["x"], a["y"], strict=True)]
+
+
+def _num(x: float | None) -> str:
+    return "—" if x is None else _n(x)
+
+
+def _points(a: dict[str, Any], rows: list[int], caption: str) -> str:
+    """Tableau de calculs : une ligne par point, facteurs puis réponses."""
+    head = [f"{f['path']} [{pretty_unit(f['unit'])}]" for f in a["factors"]]
+    head += [f"{_response(r)} [{pretty_unit(r['unit'])}]" for r in a["responses"]]
+    body = [[str(i + 1), *(_num(v) for v in (*a["x"][i], *a["y"][i]))] for i in rows]
+    return _table(caption, ["Calcul", *head], body)
+
+
+def _limits(a: dict[str, Any], last: str, value: Any) -> str:
+    rows = [
+        [
+            escape(_response(r := a["responses"][c["response"]])),
+            f"{SIGNS[c['kind']]} {_n(c['limit'])}",
+            escape(pretty_unit(r["unit"])),
+            value(c),
+        ]
+        for c in a["limits"]
+    ]
+    return _table("Contraintes", ["Réponse", "Limite", "Unité", last], rows) if rows else ""
+
+
+def _analysis(a: dict[str, Any]) -> str:
+    """Résultats d'une analyse. Les tableaux longs sont échantillonnés ; le CSV est complet."""
+    kind = a["kind"]
+    title = f"<h3>{escape(tr(ANALYSES[kind]))}</h3>"
+    if kind == "calibration":
+        keys = ("start", "value", "std", "low", "high")
+        rows = [
+            [_mono(v["path"]), *(_num(v[k]) for k in keys), escape(pretty_unit(v["unit"]))]
+            for v in a["values"]
+        ]
+        head = ["Grandeur", "Départ", "Valeur calée", "Écart type", "IC 95 % bas", "IC 95 % haut"]
+        text = f"Mesures : {a['dataset']}, {a['points']} points. Écart quadratique {_n(a['rmse'])}."
+        return f"{title}<p>{escape(tr(text))}</p>" + _table(
+            "Valeurs calées", [*head, "Unité"], rows
+        )
+    responses = a["responses"]
+    units = [pretty_unit(r["unit"]) for r in responses]
+    labels = [_response(r) for r in responses]
+    if kind == "convergence":
+        rows = [[_n(v["factor"]), _num(v["value"])] for v in a["levels"]]
+        checks = [
+            [tr("Ordre observé"), _num(a["order"])],
+            [tr("Ordre théorique"), _num(a["expected_order"])],
+            [tr("Valeur extrapolée"), _num(a["extrapolated"])],
+            [tr("Erreur numérique estimée"), _num(a["error"])],
+            [tr("Tolérance demandée"), _num(a["tolerance"])],
+            [tr("Tolérance respectée"), tr("oui") if a["verified"] else tr("non")],
         ]
         return (
-            ["dCᵢ/dt = Σⱼ νᵢⱼ rⱼ(C, T)", *reactions],
-            ["Milieu homogène, de volume constant : concentrations et température uniformes."],
-            [],
+            title
+            + _table(f"{_response(responses[0])} [{units[0]}]", ["Raffinement", "Valeur"], rows)
+            + _table("Erreur numérique", ["Champ", "Valeur"], checks)
         )
-    raise ValueError("modèle de bibliothèque : build_html")
+    n = len(a["x"])
+    text = f"{a['runs']} calculs, dont {a['failed']} en échec, exclus."
+    title += f"<p>{escape(tr(text))}</p>"
+    points = _points(a, _samples(n), tr(f"Calculs ({len(_samples(n))} affichés sur {n})"))
+    paths = [f["path"] for f in a["factors"]]
+    if kind == "design":
+        rows = [
+            [escape(labels[j]), _n(s["r2"]), _n(s["q2"]), _n(s["rmse_cv"]), escape(units[j])]
+            for j, s in enumerate(a["surfaces"])
+            if s is not None
+        ]
+        head = ["Réponse", "R²", "Q² (validation croisée)", "Erreur de prédiction", "Unité"]
+        return title + (_table("Surfaces de réponse", head, rows) if rows else "") + points
+    if kind == "sensitivity":
+        low, high = ("low", "high") if a["method"] == "local" else ("first", "total")
+        tables = []
+        for j, label in enumerate(labels):
+            if a["method"] == "local":
+                rows = [
+                    [_mono(p), _num(a[low][i][j]), _num(a[high][i][j])] for i, p in enumerate(paths)
+                ]
+                head = ["Facteur", "À la borne basse", "À la borne haute"]
+                caption = tr(
+                    f"{label} [{units[j]}], valeur de l'étude {_num(responses[j]['base'])}"
+                )
+            else:
+                rows = [
+                    [_mono(p), _num(a[low][j][i]), _num(a[high][j][i])] for i, p in enumerate(paths)
+                ]
+                head = ["Facteur", "Indice du premier ordre", "Indice total"]
+                caption = label
+            tables.append(_table(caption, head, rows))
+        return title + "".join(tables)
+    if kind == "uncertainty":
+        keys = ("mean", "std", "p025", "p50", "p975")
+        rows = [
+            [escape(labels[j]), *(_num(s.get(k)) for k in keys), escape(units[j])]
+            for j, s in enumerate(a["stats"])
+        ]
+        head = ["Réponse", "Moyenne", "Écart type", "2,5 %", "Médiane", "97,5 %", "Unité"]
+        chance = _limits(a, "Probabilité de respect", lambda c: _n(c["probability"]))
+        return title + _table("Distribution des réponses", head, rows) + chance
+    best = "Meilleur calcul" if a["feasible"] else "Calcul le plus proche des contraintes"
+    reached = _limits(a, "Limite atteinte", lambda c: tr("oui") if c["active"] else tr("non"))
+    front = _points(a, a["front"], "Compromis entre les deux objectifs") if a["front"] else ""
+    return title + _points(a, [a["best"]], best) + reached + front
 
 
 def _configuration(node: Any, path: str = "") -> list[list[str]]:
@@ -558,7 +761,7 @@ def _profile(result: dict[str, Any], symbol: str, unit: str) -> str:
 def _maps(field: dict[str, Any]) -> str:
     out = []
     for name in [*field["point_data"], *field["cell_data"]]:
-        title, unit = tr(FIELDS[name]), field["units"][name]
+        title, unit = tr(FIELDS[name]), pretty_unit(field["units"][name])
         drawn = _triangles(field, name)
         if drawn is None:
             out.append(f"<p>{escape(tr(f'{title} : maillage trop fin pour une image ici.'))}</p>")
@@ -588,8 +791,10 @@ def build_spec_html(
         origin = _source(q.source, q.reference)
         values.append([_mono(path), escape(shown), escape(pretty_unit(q.unit)), origin])
     outputs = []
+    units = result.get("units", {})
     for name, x in sorted((result.get("outputs") or {}).items()):
         label, unit = OUTPUTS[name]
+        unit = unit or escape(pretty_unit(units.get(name, "")))
         outputs.append([tr(label), tr("jamais atteint") if x is None else _n(x), unit])
     report: dict[str, Any] = run.solver_report or {}
     diagnostics = [
@@ -631,16 +836,18 @@ def build_spec_html(
 {"".join(f'<p class="mono">{escape(e)}</p>' for e in equations)}
 <h2>{tr("Entrées")}</h2>
 {_table("Grandeurs et sources", head, values)}
+{_materials(names.get("materials", []))}
 {_table("Géométrie, conditions, maillage et réglages", ["Élément", "Choix"], choices, "text")}
 <h2>{tr("Résultats")}</h2>
 {_table("Grandeurs calculées", ["Grandeur", "Valeur", "Unité"], outputs) if outputs else ""}
+{_analysis(result["analysis"]) if "analysis" in result else ""}
 {_maps(result["field"]) if "field" in result else ""}
 {profile}
 {_curves(result) if result.get("time_s") and result["series"] else ""}
 <h2>{tr("Diagnostics numériques")}</h2>
 {_table("Solveur et maillage", ["Champ", "Valeur"], diagnostics)}
 {_warnings(run)}
-{_uncertainty(names["reasons"])}
+{_uncertainty(names["reasons"], result.get("analysis", {}).get("kind"))}
 {_items("Limites", tuple(limits)) if limits else ""}
 """,
     )

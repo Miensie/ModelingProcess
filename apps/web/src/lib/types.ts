@@ -114,8 +114,128 @@ export type Scenario = {
   overrides: Record<string, number>;
   initial_state: Record<string, number>;
   settings: SolverSettings;
+  analysis: { kind: AnalysisKind } | null;
   created_at: string;
 };
+
+export type AnalysisKind =
+  "design" | "sensitivity" | "uncertainty" | "optimization" | "convergence" | "calibration";
+
+/** Statistique lue sur une série ; « value » pour une grandeur unique. */
+export type Stat = "value" | "final" | "min" | "max" | "mean";
+
+export type AnalysisOptions = {
+  factors: { path: string; unit: string; value: number }[];
+  responses: { name: string; unit: string; series: boolean }[];
+  convergence: ("mesh" | "time_step")[];
+  calibration: boolean;
+};
+
+type Num = number | null; // null : calcul en échec ou grandeur non définie
+type LimitOf<T> = { response: number; kind: "at_most" | "at_least"; limit: number } & T;
+
+/** Champs communs aux analyses qui enchaînent des calculs : une ligne de x et de y par calcul. */
+type Sampled = {
+  factors: { path: string; unit: string; value: number }[];
+  responses: { name: string; stat: Stat; unit: string; base: Num }[];
+  runs: number;
+  failed: number;
+  error: string | null;
+  x: number[][];
+  y: Num[][];
+};
+
+export type Surface = {
+  terms: number[][];
+  constant: number;
+  coefficients: number[];
+  r2: number;
+  q2: number;
+  rmse_cv: number;
+};
+
+export type DesignResult = Sampled & {
+  kind: "design";
+  method: "grid" | "latin_hypercube" | "central_composite";
+  bounds: [number, number][];
+  surfaces: (Surface | null)[];
+};
+export type SensitivityResult = Sampled & {
+  kind: "sensitivity";
+  method: "local" | "sobol";
+  bounds: [number, number][];
+  low?: Num[][]; // [facteur][réponse]
+  high?: Num[][];
+  first?: Num[][]; // [réponse][facteur]
+  total?: Num[][];
+};
+export type UncertaintyResult = Sampled & {
+  kind: "uncertainty";
+  stats: {
+    count: number;
+    mean?: number;
+    std?: number;
+    p025?: number;
+    p50?: number;
+    p975?: number;
+    rank_correlation?: Num[];
+  }[];
+  limits: LimitOf<{ probability: number }>[];
+};
+export type OptimizationResult = Sampled & {
+  kind: "optimization";
+  objectives: { response: number; goal: "min" | "max" }[];
+  feasible: boolean;
+  best: number;
+  at_bound: boolean[];
+  limits: LimitOf<{ active: boolean }>[];
+  front: number[];
+};
+export type ConvergenceResult = Sampled & {
+  kind: "convergence";
+  variable: "mesh" | "time_step";
+  levels: { factor: number; value: number }[];
+  order: Num;
+  expected_order: Num;
+  extrapolated: Num;
+  study_value: number;
+  error: number;
+  tolerance: number;
+  verified: boolean;
+};
+export type CalibrationResult = {
+  kind: "calibration";
+  dataset: string;
+  reference: string;
+  success: boolean;
+  points: number;
+  rmse: number;
+  values: {
+    path: string;
+    unit: string;
+    start: number;
+    value: number;
+    std: Num;
+    low: Num;
+    high: Num;
+  }[];
+  correlation: Num[][];
+  fit: {
+    series: string;
+    unit: string;
+    time_s: number[];
+    measured: Num[];
+    model_time_s: number[];
+    model: number[];
+  }[];
+};
+export type AnalysisResult =
+  | DesignResult
+  | SensitivityResult
+  | UncertaintyResult
+  | OptimizationResult
+  | ConvergenceResult
+  | CalibrationResult;
 
 export type RunStatus =
   "queued" | "running" | "succeeded" | "failed" | "timeout";
@@ -130,7 +250,10 @@ export type RunSummary = {
   error: string | null;
 };
 
-export type StudyRun = RunSummary & { scenario_name: string };
+export type StudyRun = RunSummary & {
+  scenario_name: string;
+  analysis: AnalysisKind | null;
+};
 
 export type Credits = {
   granted: number;
@@ -150,6 +273,8 @@ export type RunDetail = RunSummary & {
     parameters: Record<string, number>;
     initial_state: Record<string, number>;
     settings: SolverSettings;
+    spec?: Record<string, unknown>; // spécification complète, avec la source de chaque valeur
+    analysis?: { kind: AnalysisKind };
   };
   sim_core_version: string | null;
   fingerprint: string | null;
@@ -177,6 +302,7 @@ export type RunDetail = RunSummary & {
     units: Record<string, string>;
     field_tx?: number[][]; // études avancées 1D : (temps, position)
     field?: import("@/components/FieldView").Field; // éléments finis
+    analysis?: AnalysisResult;
   } | null;
   cpu_seconds: number | null;
   model: ModelCard | null;
@@ -205,4 +331,81 @@ export type Conversation = ConversationSummary & {
     actions: CopilotAction[];
     unsourced: string[];
   }[];
+};
+
+export type MaterialCategory = "metal" | "ceramic" | "polymer" | "composite" | "liquid" | "gas" | "other";
+
+export type MaterialSummary = {
+  id: string;
+  version: number;
+  name: string;
+  category: MaterialCategory;
+  composition: string;
+  own: boolean;
+  properties: string[];
+};
+
+/** Variable d'une propriété (T en K, pression, masse molaire…) et son domaine de validité. */
+export type MaterialAxis = {
+  name: string;
+  unit: string;
+  low: number | null;
+  high: number | null;
+  default: number | null;
+  label: string;
+};
+
+export type MaterialProperty = {
+  key: string;
+  variant: string;
+  label: string;
+  form: "value" | "expression" | "points";
+  unit: string;
+  value: number | null;
+  expression: string;
+  points: [number, number][];
+  parameters: Record<string, string>;
+  axes: MaterialAxis[];
+  uncertainty: number | null;
+  citation: string;
+  url: string;
+  note: string;
+  curve: [number, number][];
+  curve_unit: string;
+};
+
+/** Contenu saisi d'une fiche, avec les unités sous leur forme de calcul. */
+export type MaterialSheet = {
+  name: string;
+  category: MaterialCategory;
+  composition: string;
+  description: string;
+  properties: {
+    key: string;
+    variant: string;
+    unit: string;
+    value: number | null;
+    expression: string;
+    points: [number, number][];
+    parameters: Record<string, { value: number; unit: string }>;
+    variables: MaterialAxis[];
+    uncertainty: number | null;
+    citation: string;
+    url: string;
+    note: string;
+  }[];
+};
+
+export type Material = MaterialSummary & {
+  description: string;
+  sheet: MaterialSheet;
+  details: MaterialProperty[];
+};
+
+export type MaterialValue = {
+  key: string;
+  variant: string;
+  label: string;
+  value: { value?: number; unit: string; reference: string; [k: string]: unknown } | null;
+  problem: string | null;
 };

@@ -9,6 +9,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -26,6 +27,19 @@ NOT_AUTHENTICATED = HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentificatio
 
 def now() -> datetime:
     return datetime.now(UTC)
+
+
+def listed(error: ValidationError, root: str) -> list[str]:
+    return [
+        f"{'.'.join(map(str, err['loc'])) or root} : {err['msg'].removeprefix('Value error, ')}"
+        for err in error.errors()[:20]
+    ]
+
+
+def unprocessable(message: str, problems: list[str]) -> HTTPException:
+    return HTTPException(
+        status.HTTP_422_UNPROCESSABLE_CONTENT, {"message": message, "problems": problems}
+    )
 
 
 def client_ip(request: Request) -> str | None:

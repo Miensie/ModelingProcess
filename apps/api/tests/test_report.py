@@ -107,3 +107,11 @@ def test_3d_map_draws_only_the_visible_outer_faces() -> None:
     corners, values = drawn
     assert corners.shape == (6, 3, 2)
     np.testing.assert_allclose(values, 5.0)
+
+
+def test_dossier_describes_sources_laws_and_diffusion() -> None:
+    bar, grain = dossier(TEMPLATES["barreau"]), dossier(TEMPLATES["catalyseur"])
+    assert "cp ∂T/∂t = ∇·(k ∇T) + q" in bar and "méthode de Newton" in bar
+    assert "Ni source interne" not in bar and "inox-304l@1/conductivity" in bar
+    assert "∂C/∂t = ∇·(D ∇C) + r" in grain and "Concentration moyenne" in grain
+    assert "<td>mol/m³</td>" in grain and "-k*C" in grain

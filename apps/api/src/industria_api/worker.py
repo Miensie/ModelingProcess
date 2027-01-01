@@ -18,10 +18,12 @@ import uuid
 from multiprocessing.connection import Connection
 from typing import Any
 
-from engine_fem.fem import FemError
+import numpy as np
+from engine_fem.fem import FemError, HeatResult
 from engine_fem.geometry import MeshError
-from engine_fem.study import FemStudy, simulate_fem
+from engine_fem.study import FemStudy, fem_engine, simulate_fem
 from sim_core import __version__ as sim_core_version
+from sim_core.analysis import ANALYSIS, AnalysisError, analyse, core_engine
 from sim_core.contract import RunResult
 from sim_core.models import LIBRARY
 from sim_core.solver import ParameterError, SolverSettings, simulate
@@ -102,25 +104,47 @@ def _library_payload(result: RunResult, obtained: str) -> dict[str, Any]:
 
 
 MAX_FIELD_POINTS = 200_000
+MAX_FRAMES = 25  # instants d'un champ transitoire
+MAX_FRAME_VALUES = 300_000  # au-delà, moins d'instants : le résultat reste léger à lire
+
+
+def _frames(name: str, r: HeatResult, points: int) -> dict[str, Any] | None:
+    """Champ au cours du temps, à 6 chiffres ; la carte finale garde toute sa précision."""
+    times = list(r.snapshots)
+    count = min(len(times), MAX_FRAME_VALUES // max(points, 1))
+    if count < 2:
+        return None
+    kept = [times[i] for i in np.linspace(0, len(times) - 1, count).round().astype(int)]
+    values = [[float(f"{v:.6g}") for v in r.at_vertices(r.snapshots[t])] for t in kept]
+    return {"name": name, "time_s": kept, "values": values}
 
 
 def _fem_payload(spec: FemStudy, obtained: str) -> dict[str, Any]:
-    r = simulate_fem(spec)
+    r = simulate_fem(spec, frames=MAX_FRAMES)
     mesh, dim = r.mesh, r.mesh.dim
     res: dict[str, Any] = {
         "series": {},
         "units": {},
         "outputs": {k: _finite(v) for k, v in r.outputs.items()},
     }
-    warnings = []
+    warnings = [{"variable": w.variable, "message": w.message} for w in r.warnings]
+    unit = spec.diffusion.unit if spec.diffusion else ""
+    if spec.diffusion:
+        res["units"] = {n: unit for n in r.outputs if n.startswith("C_")}
+    name, followed = "", None
+    if spec.transient:
+        name = "C" if spec.transient == "diffusion" else "T"
+        followed = r.diffusion if name == "C" else r.heat
+        assert followed is not None  # noqa: S101  # la physique transitoire a été résolue
+        res["time_s"] = followed.time_s.tolist()
+        res["series"] = {k: v.tolist() for k, v in followed.probes.items()}
+        res["units"] |= dict.fromkeys(followed.probes, unit if name == "C" else "K")
     point_data: dict[str, Any] = {}
     cell_data: dict[str, Any] = {}
     if r.heat is not None:
-        if r.heat.time_s.size > 1:
-            res["time_s"] = r.heat.time_s.tolist()
-            res["series"] = {k: v.tolist() for k, v in r.heat.probes.items()}
-            res["units"] = dict.fromkeys(r.heat.probes, "K")
         point_data["T"] = r.heat.at_vertices().tolist()
+    if r.diffusion is not None:
+        point_data["C"] = r.diffusion.at_vertices().tolist()
     if r.mechanics is not None:
         point_data["u"] = r.mechanics.displacement.tolist()
         cell_data["von_mises"] = r.mechanics.von_mises.tolist()
@@ -131,8 +155,10 @@ def _fem_payload(spec: FemStudy, obtained: str) -> dict[str, Any]:
             "cells": mesh.cells[:, : dim + 1].tolist(),
             "point_data": point_data,
             "cell_data": cell_data,
-            "units": {"T": "K", "u": "m", "von_mises": "Pa"},
+            "units": {"T": "K", "u": "m", "von_mises": "Pa"} | ({"C": unit} if unit else {}),
         }
+        if followed and (frames := _frames(name, followed, len(mesh.points))):
+            res["field"]["frames"] = frames
     else:
         warnings.append({"variable": "champ", "message": "Maillage trop grand : champ non stocké."})
     return {
@@ -155,13 +181,64 @@ def _fem_payload(spec: FemStudy, obtained: str) -> dict[str, Any]:
     }
 
 
+def _json(node: Any) -> Any:
+    if isinstance(node, float):
+        return _finite(node)
+    if isinstance(node, dict):
+        return {k: _json(v) for k, v in node.items()}
+    return [_json(v) for v in node] if isinstance(node, list) else node
+
+
+def _analysis_payload(inputs: dict[str, Any], limit_s: float, obtained: str) -> dict[str, Any]:
+    """Analyse autour d'une étude : le même solveur, relancé pour chaque point."""
+    fem = inputs["spec"].get("kind") == "fem"
+    spec = (FemStudy if fem else ModelSpec).model_validate(inputs["spec"])
+    engine = fem_engine(spec) if isinstance(spec, FemStudy) else core_engine(spec)
+    analysis = ANALYSIS.validate_python(inputs["analysis"])
+    found = analyse(engine, spec, analysis, limit_s)
+    warnings = []
+    if failed := found.get("failed"):
+        text_ = f"{failed} calculs en échec, exclus de l'analyse. Premier motif : {found['error']}"
+        warnings.append({"variable": "analyse", "message": text_})
+    if found.get("feasible") is False:
+        text_ = "Aucun point calculé ne respecte toutes les contraintes."
+        warnings.append({"variable": "analyse", "message": text_})
+    if any(found.get("at_bound", [])):
+        text_ = "L'optimum est sur une borne : l'élargir, si elle le permet, peut l'améliorer."
+        warnings.append({"variable": "analyse", "message": text_})
+    if found.get("verified") is False:
+        text_ = "Erreur numérique au-dessus de la tolérance : affiner le maillage ou le pas."
+        warnings.append({"variable": "analyse", "message": text_})
+    if found.get("success") is False:
+        text_ = "Le calage n'a pas convergé : les valeurs trouvées ne sont pas utilisables."
+        warnings.append({"variable": "analyse", "message": text_})
+    kept = f"{sim_core_version}|{spec.model_dump_json()}|{ANALYSIS.dump_json(analysis).decode()}"
+    solver_report = {"message": "Analyse terminée.", "isolation": obtained}
+    if "runs" in found:
+        solver_report["runs"] = found["runs"]
+    return {
+        "sim_core_version": sim_core_version,
+        "fingerprint": hashlib.sha256(kept.encode()).hexdigest(),
+        "status": "converged",
+        "message": "Analyse terminée.",
+        "solver_report": solver_report,
+        "warnings": warnings,
+        "result": {"series": {}, "units": {}, "analysis": _json(found)},
+    }
+
+
 def _cpu_seconds() -> float:
     """Temps CPU de ce processus et de ses enfants terminés (le mailleur Gmsh)."""
     return time.process_time() + sum(os.times()[2:4])  # enfants : résolution de 10 ms
 
 
 def _compute(
-    inputs: dict[str, Any], model_id: str, memory_mb: int, isolation: str, out: Connection
+    inputs: dict[str, Any],
+    model_id: str,
+    memory_mb: int,
+    isolation: str,
+    out: Connection,
+    limit_s: float = math.inf,
 ) -> None:
     """Exécuté dans le processus enfant. Rend (statut, charge utile, secondes CPU)."""
     fem = model_id == "spec:fem"
@@ -171,7 +248,9 @@ def _compute(
         return
     start = _cpu_seconds()
     try:
-        if fem:
+        if "analysis" in inputs:
+            payload = _analysis_payload(inputs, limit_s, obtained)
+        elif fem:
             payload = _fem_payload(FemStudy.model_validate(inputs["spec"]), obtained)
         elif model_id.startswith("spec:"):
             payload = _library_payload(
@@ -190,7 +269,12 @@ def _compute(
         out.send(("done", payload, _cpu_seconds() - start))
     except MemoryError:
         out.send(("error", "Mémoire maximale dépassée pendant le calcul.", 0.0))
-    except (ParameterError, FemError, MeshError) as e:  # problème de l'étude : message utile
+    except (
+        ParameterError,
+        FemError,
+        MeshError,
+        AnalysisError,
+    ) as e:  # problème de l'étude : message utile
         text_ = "; ".join(e.problems) if isinstance(e, ParameterError) else str(e)
         out.send(("error", f"Calcul impossible : {text_}", 0.0))
     except Exception as e:  # le worker doit toujours rendre un statut, jamais rester muet
@@ -211,6 +295,7 @@ def _execute(run: SimulationRun) -> None:
             settings.run_memory_heavy_mb if heavy else settings.run_memory_mb,
             settings.run_network_isolation,
             sender,
+            0.8 * timeout,  # marge : démarrage du processus, calcul de référence, envoi
         ),
         daemon=True,
     )

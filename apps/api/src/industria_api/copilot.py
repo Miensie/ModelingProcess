@@ -5,8 +5,9 @@ Le modèle n'agit que par les outils ci-dessous, avec les permissions de l'utili
 hors de son rôle ne lui est pas proposé). Chaque appel est journalisé dans agent_actions.
 Garde-fous déterministes :
 - une valeur de source « user » écrite par le copilote doit figurer dans les messages de
-  l'utilisateur (ou dans la version précédente) ; « material_db » et « dataset » lui sont
-  fermées tant qu'il n'a pas d'outil pour les lire ; il ne valide jamais une hypothèse ;
+  l'utilisateur (ou dans la version précédente) ; « material_db » n'est acceptée que si la
+  valeur est bien celle de la fiche citée ; « dataset » lui est fermée ; il ne valide jamais une
+  hypothèse ;
 - un run ne part qu'après un clic de l'utilisateur (action « pending », puis /confirm) ;
 - chaque nombre de la réponse doit provenir de l'utilisateur ou d'un résultat d'outil : les
   autres sont rendus dans « unsourced », que l'interface signale.
@@ -29,11 +30,19 @@ import numpy as np
 from engine_fem.study import FemStudy
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from sim_core.analysis import (
+    Convergence,
+    Design,
+    Optimization,
+    Sensitivity,
+    Uncertain,
+    Uncertainty,
+)
 from sim_core.contract import UNITS
 from sim_core.spec import ModelSpec
 from sqlalchemy import func, select
 
-from industria_api import library, projects, studies
+from industria_api import library, materials, projects, studies
 from industria_api.config import get_settings
 from industria_api.copilot_prompts import LANGUAGE, SYSTEM
 from industria_api.copilot_prompts import TOOLS as DESCRIPTIONS
@@ -347,10 +356,10 @@ def source_problems(
     problems = []
     for path, q in _quantities(spec):
         source = q.get("source")
-        if source in ("material_db", "dataset"):
+        if source == "dataset":
             problems.append(
                 f"{path} : source « {source} » non disponible pour le copilote "
-                "(utiliser « user », « assumption » ou « illustrative »)"
+                "(utiliser « user », « material_db », « assumption » ou « illustrative »)"
             )
         elif (
             source == "user"
@@ -401,6 +410,20 @@ class _Run(_Args):
     run_id: uuid.UUID
 
 
+class _Search(_Args):
+    query: Annotated[str, Field(max_length=200)] = ""
+
+
+class _Material(_Args):
+    material_id: str
+    version: int | None = None
+
+
+class _Values(materials.ValuesIn):
+    model_config = ConfigDict(extra="forbid")
+    material_id: str
+
+
 class _Kind(_Args):
     kind: Literal["model", "fem"]
 
@@ -422,10 +445,23 @@ class _NewVersion(_Args):
     comment: str = ""
 
 
+class _Version(_Args):
+    study_version_id: uuid.UUID
+
+
 class _NewScenario(_Args):
     study_version_id: uuid.UUID
     name: str
     overrides: dict[str, float] = {}
+
+
+class _NewAnalysis(_Args):
+    study_version_id: uuid.UUID
+    name: str
+    # Le calage demande un fichier de mesures : il se lance dans l'interface.
+    analysis: Annotated[
+        Design | Sensitivity | Uncertainty | Optimization | Convergence, Field(discriminator="kind")
+    ]
 
 
 class _Series(_Args):
@@ -453,7 +489,7 @@ def _checked(t: Turn, spec: dict[str, Any], base: dict[str, Any] | None) -> None
     problems = source_problems(spec, t.said, base)
     if problems:
         raise _invalid(problems)
-    studies._parse_spec(spec)
+    materials.check(t.ctx, studies._parse_spec(spec))
 
 
 def _list_projects(t: Turn, _: _Nothing) -> Any:
@@ -481,6 +517,27 @@ def _get_study(t: Turn, a: _Study) -> Any:
 
 def _library(_t: Turn, _: _Nothing) -> Any:
     return [c.model_dump(mode="json") for c in library.list_models()]
+
+
+def _search_materials(t: Turn, a: _Search) -> Any:
+    words = a.query.casefold().split()
+    found = []
+    for m in materials.list_materials(t.ctx):
+        original = materials.find(t.ctx, m.id, m.version).name  # nom français, quelle que soit
+        text = f"{m.id} {m.name} {original} {m.composition} {m.category}".casefold()  # la langue
+        if all(w in text for w in words):
+            found.append(m.model_dump(mode="json"))
+    return found
+
+
+def _get_material(t: Turn, a: _Material) -> Any:
+    m = materials.get_material(a.material_id, t.ctx, a.version)
+    return m.model_dump(mode="json", exclude={"sheet": True, "details": {"__all__": {"curve"}}})
+
+
+def _material_values(t: Turn, a: _Values) -> Any:
+    values = materials.material_values(a.material_id, a, t.ctx)
+    return [v.model_dump(mode="json") for v in values]
 
 
 def _schema(_t: Turn, a: _Kind) -> Any:
@@ -525,6 +582,51 @@ def _create_scenario(t: Turn, a: _NewScenario) -> Any:
     return {"scenario_id": str(s.id)}
 
 
+def _analysis_problems(a: _NewAnalysis, options: studies.AnalysisOptions, t: Turn) -> list[str]:
+    """Bornes, dispersions, limites et tolérances sont des choix de l'ingénieur : elles viennent
+    de ses messages, telles quelles ou en pourcentage de la valeur de l'étude (« ±10 % »)."""
+    units = {f.path: (f.unit, f.value) for f in options.factors}
+    responses = {r.name: r.unit for r in options.responses}
+    asked: list[tuple[str, float, str]] = []
+    x = a.analysis
+    for f in () if isinstance(x, Convergence) else x.factors:
+        unit, base = units.get(f.path, ("", math.nan))
+        # (valeur à justifier, écart à la valeur de l'étude)
+        if isinstance(f, Uncertain):
+            found = [(f.spread, f.spread)]
+        else:
+            found = [(f.low, f.low - base), (f.high, f.high - base)]
+        asked += [
+            (f.path, value, unit)
+            for value, gap in found
+            if not any(math.isclose(abs(gap), abs(base * p / 100), rel_tol=1e-6) for p, _ in t.said)
+        ]
+    if isinstance(x, Optimization | Uncertainty):
+        limits = x.constraints if isinstance(x, Optimization) else x.limits
+        for c in limits:
+            name = c.response.name
+            asked.append((name, c.limit, c.unit or responses.get(name, "")))
+    if isinstance(x, Convergence):
+        asked.append((x.response.name, x.tolerance, responses.get(x.response.name, "")))
+    return [
+        f"{name} : la valeur {v} {unit} ne figure pas dans les messages de l'utilisateur"
+        for name, v, unit in asked
+        if not _given(v, unit, t.said)
+    ]
+
+
+def _analysis_options(t: Turn, a: _Version) -> Any:
+    return studies.analysis_options(a.study_version_id, t.ctx).model_dump(mode="json")
+
+
+def _create_analysis(t: Turn, a: _NewAnalysis) -> Any:
+    options = studies.analysis_options(a.study_version_id, t.ctx)
+    if found := _analysis_problems(a, options, t):
+        raise _invalid(found)
+    body = studies.ScenarioIn(name=a.name, analysis=a.analysis.model_dump(mode="json"))
+    return {"scenario_id": str(studies.create_scenario(a.study_version_id, body, t.ctx).id)}
+
+
 def _list_runs(t: Turn, a: _Study) -> Any:
     return [r.model_dump(mode="json") for r in studies.list_study_runs(a.study_id, t.ctx)[:20]]
 
@@ -552,6 +654,13 @@ def _get_run(t: Turn, a: _Run) -> Any:
                 "max": max(finite),
                 "points": len(values),
             }
+    analysis = {k: v for k, v in result.get("analysis", {}).items() if k not in ("x", "y", "fit")}
+    if "best" in analysis:
+        found = result["analysis"]
+        shown = [found["best"], *found["front"][:20]]
+        analysis["best"], *analysis["front"] = [
+            {"factors": found["x"][i], "responses": found["y"][i]} for i in shown
+        ]
     return {
         "id": str(d.id),
         "status": d.status,
@@ -564,6 +673,7 @@ def _get_run(t: Turn, a: _Run) -> Any:
         "solver_report": d.solver_report,
         "cpu_seconds": d.cpu_seconds,
         "outputs": result.get("outputs", {}),
+        "analysis": analysis or None,
         "axis": axis,
         "axis_range": [points[0], points[-1]] if points else None,
         "series": series,
@@ -595,14 +705,16 @@ def _start_run(t: Turn, a: _Scenario) -> Any:
         "study": studies.get_study(version.study_id, t.ctx).name,
         "version": version.number,
         "scenario": scenario.name,
-        "credits_max": studies.reservation("heavy" if version.model_id == "spec:fem" else "fast"),
+        "credits_max": studies.reservation(
+            "heavy" if version.model_id == "spec:fem" or scenario.analysis else "fast"
+        ),
     }
 
 
 @dataclass(frozen=True)
 class Tool:
     permission: Permission
-    args: type[_Args]
+    args: type[BaseModel]
     run: Callable[[Turn, Any], Any]
 
 
@@ -611,11 +723,16 @@ TOOLS: dict[str, Tool] = {
     "list_studies": Tool(Permission.VIEW, _Project, _list_studies),
     "get_study": Tool(Permission.VIEW, _Study, _get_study),
     "list_library_models": Tool(Permission.VIEW, _Nothing, _library),
+    "search_materials": Tool(Permission.VIEW, _Search, _search_materials),
+    "get_material": Tool(Permission.VIEW, _Material, _get_material),
+    "material_values": Tool(Permission.VIEW, _Values, _material_values),
     "spec_schema": Tool(Permission.VIEW, _Kind, _schema),
     "check_spec": Tool(Permission.VIEW, _Check, _check_spec),
     "create_spec_study": Tool(Permission.EDIT, _NewStudy, _create_study),
     "create_spec_version": Tool(Permission.EDIT, _NewVersion, _create_version),
     "create_scenario": Tool(Permission.EDIT, _NewScenario, _create_scenario),
+    "analysis_options": Tool(Permission.VIEW, _Version, _analysis_options),
+    "create_analysis": Tool(Permission.EDIT, _NewAnalysis, _create_analysis),
     "list_runs": Tool(Permission.VIEW, _Study, _list_runs),
     "get_run": Tool(Permission.VIEW, _Run, _get_run),
     "series_at": Tool(Permission.VIEW, _Series, _series_at),

@@ -21,6 +21,12 @@ the user gave you has source "user"; write it as the user wrote it, in the unit 
 them in your answer so the user can check them.
 - A value you derive from the user's (half a thickness, a radius from a diameter) has source \
 "assumption", with the calculation in "reference".
+- For a material property, look first in the material database (search_materials, then \
+material_values). Copy the returned quantity or law unchanged, including its "reference" and \
+"valid": the server recomputes it from the sheet and rejects any change. Take the conditions \
+(temperature, molar mass) from the user, and tell the user the sheet, the conditions and the \
+limits written in its note. If the exact grade is not there, say so: never present another \
+grade as the user's material.
 - When a needed value is missing, ask the user (at most 4 short questions, with the expected \
 unit), or propose an assumption named as such: source "assumption" with the justification in \
 "reference". Use "illustrative" only for demonstrations and say so: it caps the result at \
@@ -57,9 +63,18 @@ TOOLS = {
     "get_study": "Read a study: its versions (with the full spec for advanced studies).",
     "list_library_models": "List the validated models of the library (0D/steady models with "
     "parameters, assumptions and limits). Library studies are edited in the studio, not here.",
+    "search_materials": "Search the material database (public catalogue and the organisation's "
+    "own sheets) by name, grade or category; every word must match, an empty query lists all.",
+    "get_material": "Read a material sheet: each property with its form, validity range, "
+    "uncertainty, original source and note.",
+    "material_values": "Values of a sheet's properties, ready to paste in a spec with their "
+    "reference. at: conditions by axis name (T in K, the others in the unit of the axis). law: "
+    "true to get a temperature law where the sheet has one (heat and diffusion, 1D or finite "
+    "elements; not elasticity). A property outside its validity range comes back with a problem.",
     "spec_schema": "JSON schema of an advanced study spec. kind 'model' for 1D heat, 1D "
-    "diffusion and kinetics (ModelSpec), 'fem' for 2D/3D finite elements (FemStudy). Read it "
-    "before writing a spec.",
+    "diffusion and kinetics (ModelSpec), 'fem' for 2D/3D finite elements (FemStudy): heat, "
+    "diffusion with reaction, elasticity, volume sources, laws of T (and C), steady or "
+    "transient. Read it before writing a spec.",
     "check_spec": "Check a spec without saving it: schema, units, physical bounds, value "
     "sources. Returns ok or the list of problems to fix.",
     "create_spec_study": "Create an advanced study in a project from a spec. Same checks as "
@@ -68,9 +83,20 @@ TOOLS = {
     "create_scenario": "Create a scenario on a study version. overrides: values to change, by "
     "path in the spec (for example 'model.layers.0.conductivity'); each value must come from "
     "the user.",
+    "analysis_options": "What an analysis of a study version can vary (factors: path, unit, "
+    "current value) and read (responses: name, SI unit; series need a stat). Read it before "
+    "create_analysis.",
+    "create_analysis": "Create a scenario that repeats the real solver around a study version: "
+    "'design' (parameter sweep or design of experiments, with response surfaces), 'sensitivity' "
+    "(one factor at a time, or Sobol indices), 'uncertainty' (Monte Carlo), 'optimization' (one "
+    "or two objectives under constraints), 'convergence' (mesh or time step; tolerance in the "
+    "response's SI unit). Factor bounds and spreads are in the factor's own unit. Every bound, "
+    "spread, limit and tolerance must come from the user, as a value or as a percentage of the "
+    "study value: ask for the missing ones. Then call start_run on the scenario.",
     "list_runs": "List the runs of a study (newest first) with their status.",
     "get_run": "Read a run: status, confidence status and its reasons, warnings, solver "
-    "report, computed outputs, and for each series its unit, first/last/min/max values.",
+    "report, computed outputs, analysis results (optimum, sensitivity indices, statistics), and "
+    "for each series its unit, first/last/min/max values.",
     "series_at": "Values of a run's series at given abscissas (time in s, or position in m "
     "for steady profiles), by linear interpolation of the stored points.",
     "start_run": "Ask the user to start a run of a scenario. Nothing runs until the user "

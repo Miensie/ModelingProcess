@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useParams } from "next/navigation";
 import { Fragment, useEffect, useId, useState } from "react";
 import { RunCost } from "@/components/Credits";
+import { AnalysisResults } from "@/components/AnalysisResults";
+import { KINDS, prettyUnit } from "@/components/analysis";
 import { ModelSheet } from "@/components/ModelSheet";
 import { RunChart } from "@/components/RunChart";
 import { Tabs } from "@/components/Tabs";
@@ -46,25 +48,13 @@ export default function RunPage() {
   }, [pending, reload]);
   if (error) return <ErrorAlert error={error} />;
   if (!run) return <Loading />;
-  if (!isLibraryRun(run)) return <AdvancedRun run={run} />;
+  if (!isLibraryRun(run) || run.inputs.analysis) return <AdvancedRun run={run} />;
   return (
     <div className="flex max-w-6xl flex-col gap-6">
       <RunHeader run={run} />
       <StatusBanner run={run} />
       <ConfidenceNote confidence={run.confidence} />
-      {run.warnings.length > 0 && (
-        <div role="note" className="rounded-md border border-warning p-3">
-          <p className="font-semibold text-warning">
-            <span aria-hidden="true">⚠ </span>
-            {t("Avertissements de domaine")}
-          </p>
-          <ul className="list-disc pl-5">
-            {run.warnings.map((w) => (
-              <li key={w.message}>{w.message}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <Warnings run={run} />
       {run.result && (
         <Panel
           title={t("Résultats")}
@@ -154,6 +144,24 @@ function RunHeader({ run }: { run: LibraryRun }) {
       <p className="text-text-muted">
         {run.model.title} · {t("run du {date}", { date: fmtDate(run.queued_at) })}
       </p>
+    </div>
+  );
+}
+
+function Warnings({ run }: { run: RunDetail }) {
+  const { t } = useT();
+  if (run.warnings.length === 0) return null;
+  return (
+    <div role="note" className="rounded-md border border-warning p-3">
+      <p className="font-semibold text-warning">
+        <span aria-hidden="true">⚠ </span>
+        {run.inputs.analysis ? t("Avertissements") : t("Avertissements de domaine")}
+      </p>
+      <ul className="list-disc pl-5">
+        {run.warnings.map((w) => (
+          <li key={w.message}>{w.message}</li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -344,7 +352,7 @@ function CompareWith({ run }: { run: LibraryRun }) {
   const { t, fmtDate } = useT();
   const { data } = useResource<StudyRun[]>(`/studies/${run.study_id}/runs`);
   const others =
-    data?.filter((r) => r.status === "succeeded" && r.id !== run.id) ?? [];
+    data?.filter((r) => r.status === "succeeded" && !r.analysis && r.id !== run.id) ?? [];
   return (
     <Panel title={t("Comparer avec un autre run")}>
       {others.length === 0 ? (
@@ -490,7 +498,10 @@ function AdvancedRun({ run }: { run: RunDetail }) {
           {run.study_name} · {run.scenario_name}
         </h1>
         <p className="text-text-muted">
-          {t("Étude avancée ({kind})", { kind: run.model_id.replace("spec:", "") })} ·{" "}
+          {run.inputs.analysis
+            ? t(KINDS[run.inputs.analysis.kind].title)
+            : t("Étude avancée ({kind})", { kind: run.model_id.replace("spec:", "") })}{" "}
+          ·{" "}
           {t("run du {date}", { date: fmtDate(run.queued_at) })}
         </p>
       </div>
@@ -506,6 +517,8 @@ function AdvancedRun({ run }: { run: RunDetail }) {
         )}
       </div>
       <ConfidenceNote confidence={run.confidence} />
+      <Warnings run={run} />
+      {run.result?.analysis && <AnalysisResults run={run} a={run.result.analysis} />}
       {outputs.length > 0 && (
         <Panel title={t("Grandeurs calculées (unités SI)")}>
           <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
@@ -515,7 +528,7 @@ function AdvancedRun({ run }: { run: RunDetail }) {
                 <dd className="tabular">
                   {value === null
                     ? t("jamais atteint")
-                    : `${fmt(value)} ${OUTPUT_UNITS[name] ?? ""}`}
+                    : `${fmt(value)} ${OUTPUT_UNITS[name] ?? prettyUnit(run.result?.units[name] ?? "")}`}
                 </dd>
               </Fragment>
             ))}
@@ -536,9 +549,9 @@ function AdvancedRun({ run }: { run: RunDetail }) {
           <a className="underline" href={`/api/runs/${run.id}/report.pdf`}>
             {t("Télécharger le dossier de simulation (PDF)")}
           </a>
-          {Object.keys(run.result.series).length > 0 && (
+          {(run.result.analysis || Object.keys(run.result.series).length > 0) && (
             <a className="underline" href={`/api/runs/${run.id}/export.csv`}>
-              {t("Télécharger les séries (CSV)")}
+              {run.result.analysis ? t("Télécharger les calculs (CSV)") : t("Télécharger les séries (CSV)")}
             </a>
           )}
         </p>

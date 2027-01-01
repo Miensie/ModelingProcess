@@ -14,6 +14,7 @@ import type { Me } from "@/lib/types";
 const NAV = [
   { href: "/projets", label: msg("Projets"), icon: "M3 6h6l2 2h10v11H3z" },
   { href: "/bibliotheque", label: msg("Bibliothèque de modèles"), icon: "M5 4h4v16H5zM9 4h4v16H9zM14 5l4-1 3 15-4 1z" },
+  { href: "/materiaux", label: msg("Matériaux"), icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9" },
   { href: "/equipe", label: msg("Équipe"), icon: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5a6.5 6.5 0 0 1 3.5 5.5" },
   { href: "/guide", label: msg("Guide"), icon: "M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14" },
 ];

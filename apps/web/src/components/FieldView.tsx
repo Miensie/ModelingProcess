@@ -7,6 +7,7 @@ import { Canvas, useThree } from "@react-three/fiber";
 import { useEffect, useId, useMemo, useState } from "react";
 import * as THREE from "three";
 import { colorAt, Controls } from "@/components/Exchanger3D";
+import { prettyUnit } from "@/components/analysis";
 import { useT } from "@/lib/i18n/client";
 import { msg } from "@/lib/i18n/core";
 import { VIRIDIS_CSS } from "@/lib/viridis";
@@ -17,11 +18,13 @@ export type Field = {
   point_data: Record<string, number[] | number[][]>;
   cell_data: Record<string, number[]>;
   units: Record<string, string>;
+  frames?: { name: string; time_s: number[]; values: number[][] }; // champ transitoire
 };
 
 // Affichage dans les unités du métier ; le résultat stocké reste en SI.
 const DISPLAY: Record<string, { label: string; unit: string; conv: (v: number) => number }> = {
   T: { label: msg("Température"), unit: "°C", conv: (v) => v - 273.15 },
+  C: { label: msg("Concentration"), unit: "", conv: (v) => v }, // unité de l'étude
   u: { label: msg("Déplacement (norme)"), unit: "mm", conv: (v) => v * 1e3 },
   von_mises: { label: msg("Contrainte de von Mises"), unit: "MPa", conv: (v) => v / 1e6 },
 };
@@ -107,23 +110,46 @@ function Surface({
   );
 }
 
-export default function FieldView({ field, at }: { field: Field; at?: number }) {
+export default function FieldView({ field: stored, at }: { field: Field; at?: number }) {
   const id = useId();
   const { t, fmt } = useT();
+  const { frames } = stored;
+  const last = (frames?.time_s.length ?? 1) - 1;
+  const [step, setStep] = useState(last);
+  // Dernier instant : la carte finale, enregistrée avec toute sa précision.
+  const field = useMemo(
+    () =>
+      frames && step < last
+        ? { ...stored, point_data: { ...stored.point_data, [frames.name]: frames.values[step] } }
+        : stored,
+    [stored, frames, step, last],
+  );
   const dim = field.points[0].length;
   const names = [...Object.keys(field.point_data), ...Object.keys(field.cell_data)];
   const [name, setName] = useState(names[0]);
   const [deformed, setDeformed] = useState(false);
-  const d = DISPLAY[name] ?? { label: name, unit: field.units[name] ?? "", conv: (v: number) => v };
+  const known = DISPLAY[name] ?? { label: name, unit: "" };
+  const d = { label: known.label, unit: known.unit || prettyUnit(field.units[name] ?? "") };
+  const moving = frames !== undefined && frames.name === name;
   const values = useMemo(() => {
     const conv = DISPLAY[name]?.conv ?? ((v: number) => v);
     const raw = field.point_data[name] ?? field.cell_data[name];
     return raw.map((v) => conv(Array.isArray(v) ? norm(v) : v));
   }, [field, name]);
-  const scale = useMemo(
-    () => ({ lo: Math.min(...values), hi: Math.max(...values) }),
-    [values],
-  );
+  // Même échelle à tous les instants : une couleur garde la même valeur quand le temps change.
+  const scale = useMemo(() => {
+    const conv = DISPLAY[name]?.conv ?? ((v: number) => v);
+    let [lo, hi] = [Infinity, -Infinity];
+    const widen = (v: number) => {
+      lo = Math.min(lo, v);
+      hi = Math.max(hi, v);
+    };
+    if (moving) {
+      for (const row of frames.values) for (const v of row) widen(conv(v));
+    } else for (const v of values) widen(v);
+    return { lo, hi };
+  }, [frames, moving, name, values]);
+  const time = moving ? frames.time_s[step] : at;
   // Déformée lisible : le plus grand déplacement vaut 10 % de la taille de la pièce.
   const u = field.point_data.u as number[][] | undefined;
   const size = Math.max(
@@ -163,6 +189,21 @@ export default function FieldView({ field, at }: { field: Field; at?: number }) 
             ))}
           </select>
         </div>
+        {moving && (
+          <div className="flex min-w-56 flex-col text-sm">
+            <label htmlFor={`${id}-t`}>{t("Instant : t = {t} s", { t: fmt(frames.time_s[step]) })}</label>
+            <input
+              id={`${id}-t`}
+              type="range"
+              className="min-h-9"
+              min={0}
+              max={last}
+              value={step}
+              aria-valuetext={`${fmt(frames.time_s[step])} s`}
+              onChange={(e) => setStep(Number(e.target.value))}
+            />
+          </div>
+        )}
         {u && (
           <label className="flex min-h-9 items-center gap-2 text-sm">
             <input type="checkbox" checked={deformed} onChange={(e) => setDeformed(e.target.checked)} />
@@ -194,7 +235,10 @@ export default function FieldView({ field, at }: { field: Field; at?: number }) 
       <div>
         <p className="mb-1 text-sm">
           {t(d.label)} ({d.unit})
-          {at !== undefined && t(" à la fin du calcul, t = {t} s", { t: fmt(at) })}
+          {time !== undefined &&
+            (step === last || !moving
+              ? t(" à la fin du calcul, t = {t} s", { t: fmt(time) })
+              : t(" à t = {t} s, même échelle à tous les instants", { t: fmt(time) }))}
           {dim === 3 && t(" · faites glisser la vue pour la tourner")}
         </p>
         <div
