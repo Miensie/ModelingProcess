@@ -49,7 +49,7 @@ def test_failure_is_free_and_timeout_costs_the_reservation(
     client = register("eng@a.example")
     sid = new_scenario(client)
     with monkeypatch.context() as m:
-        m.setattr(worker, "_compute", crash_without_result)
+        m.setattr(worker, "run_compute", crash_without_result)
         assert run_to_completion(client, sid)["credits"] == 0
     monkeypatch.setattr(get_settings(), "run_timeout_s", 0.036)
     run = run_to_completion(client, sid)

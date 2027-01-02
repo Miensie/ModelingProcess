@@ -2,12 +2,14 @@
 
 import multiprocessing as mp
 import re
+import subprocess
+import sys
 import zlib
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from industria_api import worker
+from industria_api import compute, worker
 from industria_api.config import get_settings
 from sim_core.models import LIBRARY
 from sim_core.solver import SolverSettings, simulate
@@ -150,6 +152,15 @@ def test_runs_are_limited_per_organization(register: Register) -> None:
     assert client.post(f"/api/scenarios/{s['id']}/runs").status_code == 429
 
 
+@pytest.mark.parametrize("module", ["main", "worker"])
+def test_waiting_processes_do_not_load_the_solvers(module: str) -> None:
+    """512 Mo en ligne : l'API et le worker ne portent pas ce qui ne sert qu'au calcul."""
+    heavy = ["scipy.integrate", "scipy.sparse", "scipy.stats", "skfem", "weasyprint"]
+    code = f"import sys, industria_api.{module}; print([m for m in {heavy} if m in sys.modules])"
+    found = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)  # noqa: S603
+    assert found.stdout.strip() == "[]"
+
+
 def test_timeout_stops_the_computation(register: Register, monkeypatch: pytest.MonkeyPatch) -> None:
     client = register("eng@a.example")
     t = study(client)
@@ -166,7 +177,7 @@ def test_crashed_computation_fails_at_once(
     client = register("eng@a.example")
     t = study(client)
     s = scenario(client, t["latest_version"]["id"])
-    monkeypatch.setattr(worker, "_compute", crash_without_result)
+    monkeypatch.setattr(worker, "run_compute", crash_without_result)
     run = run_to_completion(client, s["id"])
     assert run["status"] == "failed" and "sans rendre de résultat" in run["error"]
 
@@ -187,9 +198,9 @@ def test_computation_has_no_network(namespaces: bool) -> None:
 def test_run_is_refused_when_isolation_is_required_but_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(worker, "_isolate", lambda _memory_mb, files_mb=0: "none")
+    monkeypatch.setattr(compute, "_isolate", lambda _memory_mb, files_mb=0: "none")
     receiver, sender = mp.Pipe(duplex=False)
-    worker._compute({}, "heated-tank", 1024, "required", sender)
+    compute.compute({}, "heated-tank", 1024, "required", sender)
     kind, message, _ = receiver.recv()
     assert kind == "error" and "isolement réseau" in message
 

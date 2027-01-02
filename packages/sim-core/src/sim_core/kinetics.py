@@ -11,8 +11,6 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 import pint
-from scipy.integrate import solve_ivp
-from scipy.stats import linregress
 
 from sim_core import __version__
 from sim_core.contract import UNITS, FloatArray, RunResult, SolverStats
@@ -102,6 +100,8 @@ def simulate_kinetics(spec: ModelSpec) -> RunResult:
             return float(c[index] - level)
 
         events.append(crossing)
+    from scipy.integrate import solve_ivp  # à l'appel : l'API et le worker ne calculent pas
+
     s = spec.study
     sol = solve_ivp(
         rhs,
@@ -173,6 +173,8 @@ def kissinger(heating_rates: npt.ArrayLike, peak_temperatures: npt.ArrayLike) ->
         raise ValueError("Kissinger demande au moins trois couples (vitesse, température de pic)")
     if np.any(beta <= 0) or np.any(tp <= 0):
         raise ValueError("vitesses et températures (K) doivent être strictement positives")
+    from scipy.stats import linregress  # à l'appel : l'API et le worker ne calculent pas
+
     fit = linregress(1.0 / tp, np.log(beta / tp**2))
     ea = -float(fit.slope) * R_GAS
     return KissingerResult(

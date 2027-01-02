@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from typing import cast
 
 import numpy as np
-from scipy.integrate import solve_ivp
 
 from sim_core import __version__
 from sim_core.contract import (
@@ -159,6 +158,8 @@ def simulate(
     Lève ``ParameterError`` si une entrée est invalide : aucun calcul n'est alors lancé.
     Un échec du solveur ne lève pas d'exception : il est rendu avec ``status="failed"``.
     """
+    from scipy.integrate import solve_ivp  # à l'appel : l'API et le worker ne calculent pas
+
     s = settings or SolverSettings()
     inputs = validate(model, parameters, initial_state, s)
     params, y0, horizon, method = (

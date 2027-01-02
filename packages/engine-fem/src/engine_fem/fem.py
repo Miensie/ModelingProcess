@@ -31,17 +31,13 @@ from skfem import (
 )
 from skfem.helpers import div, dot, grad, sym_grad, trace
 
-from engine_fem.geometry import Mesh
+from engine_fem.geometry import FemError, Mesh
 
 FloatArray = npt.NDArray[np.float64]
 IntArray = npt.NDArray[np.int64]
 # État aux points d'intégration d'un domaine : « u » (champ), « t », « x », « y », « z », « aux ».
 State = Mapping[str, FloatArray]
 Coef = float | Callable[[State], FloatArray]
-
-
-class FemError(ValueError):
-    """Problème mal posé ; le message s'adresse à l'utilisateur."""
 
 
 @dataclass(frozen=True)

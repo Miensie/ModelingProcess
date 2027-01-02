@@ -19,8 +19,6 @@ from typing import Annotated, Any, Literal, Self
 import numpy as np
 import pint
 from pydantic import BaseModel, Field, TypeAdapter, model_validator
-from scipy.optimize import NonlinearConstraint, differential_evolution, minimize
-from scipy.stats import norm, qmc, sobol_indices, spearmanr, uniform
 
 from sim_core.calibration import calibrate, read_csv
 from sim_core.contract import UNITS, FloatArray, RunResult
@@ -441,6 +439,8 @@ def _bounds(factors: Sequence[Factor]) -> tuple[FloatArray, FloatArray]:
 
 def _design_points(a: Design) -> FloatArray:
     """Points du plan, en coordonnées réduites [0, 1]."""
+    from scipy.stats import qmc  # à l'appel : l'API et le worker ne calculent pas
+
     k = len(a.factors)
     if a.method == "grid":
         return np.array(list(itertools.product(np.linspace(0.0, 1.0, a.points), repeat=k)))
@@ -497,6 +497,11 @@ def _run_design(runs: _Runs, a: Design) -> dict[str, Any]:
 
 
 def _run_sensitivity(runs: _Runs, a: Sensitivity) -> dict[str, Any]:
+    from scipy.stats import (  # à l'appel : l'API et le worker ne calculent pas
+        sobol_indices,
+        uniform,
+    )
+
     common = {"method": a.method, "bounds": [[f.low, f.high] for f in a.factors]}
     if a.method == "local":
         base = np.array([q.value for q in runs.quantities])
@@ -537,6 +542,8 @@ def _run_sensitivity(runs: _Runs, a: Sensitivity) -> dict[str, Any]:
 
 
 def _run_uncertainty(runs: _Runs, a: Uncertainty) -> dict[str, Any]:
+    from scipy.stats import norm, qmc, spearmanr  # à l'appel : l'API et le worker ne calculent pas
+
     u = qmc.LatinHypercube(len(a.factors), rng=a.seed).random(a.samples)
     x = np.empty_like(u)
     for j, (f, q) in enumerate(zip(a.factors, runs.quantities, strict=True)):
@@ -590,6 +597,13 @@ VIOLATION_TOL = 1e-6  # relative à la limite
 def _run_optimization(runs: _Runs, a: Optimization) -> dict[str, Any]:
     """Recherche globale (évolution différentielle), puis locale sans dérivées (COBYQA). Deux
     objectifs : front par la méthode des ε-contraintes. Seuls des points calculés sont rendus."""
+    from scipy.optimize import (  # à l'appel : l'API et le worker ne calculent pas
+        NonlinearConstraint,
+        differential_evolution,
+        minimize,
+    )
+    from scipy.stats import qmc
+
     lo, hi = _bounds(a.factors)
     k = len(a.factors)
     sign = np.array([1.0 if o.goal == "min" else -1.0 for o in a.objectives])

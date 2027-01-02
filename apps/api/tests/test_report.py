@@ -9,11 +9,11 @@ from typing import Any
 import numpy as np
 import pytest
 from engine_fem.study import FemStudy
+from industria_api.compute import _fem_payload, _library_payload
 from industria_api.i18n import LOCALE
 from industria_api.report import _triangles, build_spec_html, render_pdf
 from industria_api.studies import _kind, _parse_spec
 from industria_api.tables import SimulationRun
-from industria_api.worker import _fem_payload, _library_payload
 from sim_core.spec import simulate_spec
 
 TEMPLATES = {

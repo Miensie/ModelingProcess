@@ -27,7 +27,6 @@ from sim_core.spec import (
     Source,
     sourced,
 )
-from weasyprint import HTML
 
 from industria_api.i18n import LOCALE, tr
 from industria_api.library import pretty_unit
@@ -854,5 +853,7 @@ def build_spec_html(
 
 
 def render_pdf(html: str) -> bytes:
+    from weasyprint import HTML  # au premier rapport : 27 Mo, inutiles avant
+
     # Sans fichier cible, WeasyPrint rend les octets du PDF.
     return cast(bytes, HTML(string=html).write_pdf(pdf_variant="pdf/ua-1"))

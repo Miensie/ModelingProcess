@@ -48,7 +48,7 @@ Avec Brevo : `SMTP_PORT=2525`, `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_USER` et 
 
 Protections réglables par variable d'environnement (valeurs par défaut dans `apps/api/src/industria_api/config.py`) : `MAX_BODY_MB` (2 Mo par requête, à relever pour de gros fichiers STEP), `MAX_ORGANIZATIONS_PER_USER` (3), `MAIL_MAX_PER_EMAIL` (3) et `MAIL_MAX_PER_IP` (20) par demi-heure, `INVITATIONS_PER_DAY` (20 par utilisateur ; 3 par destinataire).
 
-Limites de l'offre gratuite : 512 Mo et un dixième de processeur, donc 19 s pour un calcul simple et 25 s pour une étude par éléments finis de 3 152 nœuds (mesuré le 2026-12-27, isolement actif). Une étude nettement plus grande peut dépasser la mémoire et faire redémarrer le service. Il se met en veille après 15 minutes sans visite et met plus d'une minute à revenir ; un calcul en cours à ce moment est perdu.
+Limites de l'offre gratuite : 512 Mo et un dixième de processeur, donc 19 s pour un calcul simple et 25 s pour une étude par éléments finis de 3 152 nœuds (mesuré le 2026-12-27, isolement actif). Mémoire : 341 Mo au repos et 501 Mo au pic pour 515 nœuds (Render, 2027-01-02) ; depuis, l'API et le worker ne chargent plus les bibliothèques de calcul, soit 163 Mo au repos et environ 320 Mo au pic, mesurés en local. Une étude nettement plus grande peut dépasser la mémoire et faire redémarrer le service. Il se met en veille après 15 minutes sans visite et met plus d'une minute à revenir ; un calcul en cours à ce moment est perdu.
 
 ## 4. Site (Cloudflare)
 

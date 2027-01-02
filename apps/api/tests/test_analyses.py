@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from industria_api import worker
+from industria_api import compute, worker
 from industria_api.report import analysis_rows, build_spec_html
 from industria_api.tables import SimulationRun
 from sim_core.spec import ModelSpec
@@ -198,7 +198,7 @@ ANALYSES: list[dict[str, Any]] = [
 def test_every_analysis_has_its_report_section(analysis: dict[str, Any]) -> None:
     spec = ModelSpec.model_validate(DECAY)
     inputs = {"spec": spec.model_dump(mode="json"), "analysis": analysis}
-    payload = worker._analysis_payload(inputs, 60, "none")
+    payload = compute._analysis_payload(inputs, 60, "none")
     json.dumps(payload, allow_nan=False)  # enregistrable en JSONB
     run = SimulationRun(
         model_id="spec:kinetics",
