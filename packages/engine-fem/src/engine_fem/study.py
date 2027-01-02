@@ -9,7 +9,7 @@ concentrations, qui restent dans l'unité déclarée par la diffusion.
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal, Self
+from typing import TYPE_CHECKING, Literal, Self
 
 import numpy as np
 import pint
@@ -20,21 +20,10 @@ from sim_core.expressions import ExpressionError
 from sim_core.spec import Law, Property, Quantity
 from sim_core.transport1d import validity_warnings
 
-from engine_fem.fem import (
-    Coef,
-    Discretization,
-    ElasticProblem,
-    ElasticResult,
-    FemError,
-    HeatProblem,
-    HeatResult,
-    State,
-    discretize,
-    solve_elasticity,
-    solve_heat,
-    volume_weights,
-)
-from engine_fem.geometry import Geometry, Mesh, Name, _Strict, build_mesh
+from engine_fem.geometry import FemError, Geometry, Mesh, Name, _Strict, build_mesh
+
+if TYPE_CHECKING:  # scikit-fem et SciPy : chargés au calcul, pas par l'API ni le worker
+    from engine_fem.fem import Coef, Discretization, ElasticResult, HeatResult, State
 
 
 class Material(_Strict):
@@ -348,6 +337,8 @@ def _frames(horizon: float, step: float, count: int) -> list[float]:
 def _solve_heat(
     study: FemStudy, h: Heat, d: Discretization, probes: dict[str, list[float]], frames: int
 ) -> HeatResult:
+    from engine_fem.fem import HeatProblem, solve_heat
+
     state, keys = {"T": "K"}, {"T": "u"}
     place = source_state(study.geometry.dim)
     capacity: dict[str, Coef] | None = None
@@ -408,6 +399,8 @@ def _solve_diffusion(
     frames: int,
     heat: HeatResult | None,
 ) -> HeatResult:
+    from engine_fem.fem import HeatProblem, solve_heat
+
     state, keys = {"C": m.unit, "T": "K"}, {"C": "u", "T": "aux"}
     place = source_state(study.geometry.dim)
     temperature = (
@@ -484,6 +477,8 @@ def simulate_fem(
 ) -> FemResult:
     """``mesh`` : maillage déjà construit pour cette géométrie (analyses qui varient le reste).
     ``frames`` : nombre maximal d'instants où garder le champ transitoire."""
+    from engine_fem.fem import ElasticProblem, discretize, solve_elasticity, volume_weights
+
     mesh = mesh or build_mesh(study.geometry, mesh_timeout_s)
     d = discretize(mesh, study.element_order)
     scale = float(UNITS.Quantity(1.0, study.geometry.unit).to("m").magnitude)

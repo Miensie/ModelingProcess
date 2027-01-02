@@ -54,7 +54,7 @@ def network_probe(out: Connection, namespaces: bool) -> None:
     import socket
 
     from engine_fem.geometry import Geometry, MeshSettings, Rectangle, build_mesh
-    from industria_api import worker
+    from industria_api.sandbox import _isolate
 
     if not namespaces:
 
@@ -62,7 +62,7 @@ def network_probe(out: Connection, namespaces: bool) -> None:
             raise PermissionError(1, "refusé par l'hébergeur")
 
         os.unshare = refused
-    obtained = worker._isolate(2048, files_mb=64)
+    obtained = _isolate(2048, files_mb=64)
     try:
         socket.create_connection(("127.0.0.1", 5432), timeout=2).close()
         reached = True

@@ -13,8 +13,6 @@ from dataclasses import dataclass
 
 import numpy as np
 import pint
-from scipy.optimize import least_squares
-from scipy.stats import t as student
 
 from sim_core.contract import UNITS, FloatArray, RunResult
 from sim_core.spec import ModelSpec, Source, quantity_at, simulate_spec, with_value
@@ -155,6 +153,9 @@ def calibrate(
         return _residuals(result, observations)
 
     residuals(x0)  # erreurs de séries, d'unités ou d'horizon levées avant l'optimisation
+    from scipy.optimize import least_squares  # à l'appel : l'API et le worker ne calculent pas
+    from scipy.stats import t as student
+
     fit = least_squares(residuals, x0, bounds=(lo, hi), x_scale="jac")
     dof = m - len(paths)
     s2 = float(fit.fun @ fit.fun) / dof

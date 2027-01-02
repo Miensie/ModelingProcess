@@ -6,7 +6,8 @@ from typing import Any, Literal
 
 import numpy as np
 import pytest
-from engine_fem.fem import FemError, HeatProblem, discretize, solve_heat
+from engine_fem.fem import HeatProblem, discretize, solve_heat
+from engine_fem.geometry import FemError
 from engine_fem.study import FemStudy, available_responses, fem_engine, simulate_fem
 from pydantic import ValidationError
 from scipy.special import i0, i1

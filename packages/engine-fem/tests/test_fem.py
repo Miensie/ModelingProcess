@@ -7,7 +7,6 @@ import numpy as np
 import pytest
 from engine_fem.fem import (
     ElasticProblem,
-    FemError,
     HeatProblem,
     _at_quadrature,
     _conduction,
@@ -15,7 +14,7 @@ from engine_fem.fem import (
     solve_elasticity,
     solve_heat,
 )
-from engine_fem.geometry import Geometry, Mesh, build_mesh
+from engine_fem.geometry import FemError, Geometry, Mesh, build_mesh
 from skfem import Functional, LinearForm, condense, solve
 
 

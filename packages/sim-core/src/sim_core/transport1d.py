@@ -22,8 +22,6 @@ from dataclasses import dataclass, field
 import numpy as np
 import pint
 from pydantic import BaseModel
-from scipy.integrate import solve_ivp
-from scipy.sparse import diags, lil_matrix
 
 from sim_core import __version__
 from sim_core.contract import UNITS, DomainWarning, FloatArray, RunResult, SolverStats
@@ -254,6 +252,9 @@ def _solve(
     u0 = np.concatenate([np.full(la.cells, la.initial) for la in p.layers])
     y0 = np.concatenate([u0, np.asarray(p.reservoirs, dtype=np.float64)])
     size = y0.size
+    from scipy.integrate import solve_ivp  # à l'appel : l'API et le worker ne calculent pas
+    from scipy.sparse import diags, lil_matrix
+
     sparsity = lil_matrix(diags([1.0, 1.0, 1.0], [-1, 0, 1], shape=(size, size)))
     for k in range(p.n, size):  # un réservoir est couplé à la maille de sa frontière
         cell = 0 if (k == p.n and p.inner.kind == "reservoir") else p.n - 1

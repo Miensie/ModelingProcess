@@ -202,6 +202,10 @@ class Geometry(_Strict):
         return self
 
 
+class FemError(ValueError):
+    """Problème mal posé ; le message s'adresse à l'utilisateur."""
+
+
 class MeshError(ValueError):
     """Géométrie impossible à construire ou à mailler ; le message s'adresse à l'utilisateur."""
 
