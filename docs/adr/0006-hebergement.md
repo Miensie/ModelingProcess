@@ -20,6 +20,6 @@ Le responsable produit a choisi Cloudflare pour le site, Render pour l'API et le
 
 ## Limites connues
 
-- **Isolement réseau des calculs sur Render : non confirmé.** Il demande les espaces de noms du noyau. S'ils sont refusés, le worker devra aller sur une machine virtuelle ; le reste ne change pas.
+- **Isolement réseau des calculs sur Render : deux mécanismes.** Les espaces de noms du noyau, accordés le 2026-12-27, ne l'étaient plus le 2027-01-01. Le worker pose alors un filtre seccomp, sans privilège, qui refuse toute création de connexion et vaut aussi pour le mailleur. Si les deux manquent, le calcul est refusé : il faudrait une machine virtuelle.
 - Render, Supabase et Cloudflare sont des sociétés américaines. Les données sont stockées dans l'UE, mais l'argument de souveraineté de l'ADR 0001 ne tient plus.
 - L'API reste joignable directement sur son adresse Render ; ses contrôles d'accès s'appliquent de la même façon.

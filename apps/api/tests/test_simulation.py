@@ -2,8 +2,6 @@
 
 import multiprocessing as mp
 import re
-import subprocess
-import sys
 import zlib
 from typing import Any
 
@@ -173,15 +171,17 @@ def test_crashed_computation_fails_at_once(
     assert run["status"] == "failed" and "sans rendre de résultat" in run["error"]
 
 
-def test_computation_has_no_network() -> None:
+@pytest.mark.parametrize("namespaces", [True, False])
+def test_computation_has_no_network(namespaces: bool) -> None:
+    """Avec les espaces de noms du noyau, puis comme chez un hébergeur qui les refuse."""
     receiver, sender = mp.Pipe(duplex=False)
-    child = mp.get_context("spawn").Process(target=network_probe, args=(sender,))
+    child = mp.get_context("spawn").Process(target=network_probe, args=(sender, namespaces))
     child.start()
-    obtained, reached = receiver.recv()
+    sender.close()  # si l'enfant plante : EOFError, pas une attente sans fin
+    obtained, reached, nodes = receiver.recv()
     child.join(10)
-    if obtained == "none":
-        pytest.skip("noyau sans espaces de noms utilisateur : isolement réseau non vérifiable ici")
     assert obtained == "network_off" and not reached
+    assert nodes > 0  # le mailleur, lancé en sous-processus, marche encore
 
 
 def test_run_is_refused_when_isolation_is_required_but_unavailable(
@@ -198,12 +198,7 @@ def test_isolation_obtained_is_recorded_in_the_run(register: Register) -> None:
     client = register("eng@a.example")
     t = study(client)
     run = run_to_completion(client, scenario(client, t["latest_version"]["id"])["id"])
-    # Attendu : ce que le noyau accorde à un processus Python nu. Sans cette comparaison, un
-    # réglage du worker qui empêche l'isolement (threads de NumPy) passait inaperçu.
-    probe = "import os; os.unshare(os.CLONE_NEWUSER | os.CLONE_NEWNET)"
-    allowed = subprocess.run([sys.executable, "-c", probe], stderr=subprocess.DEVNULL)  # noqa: S603
-    expected = "none" if allowed.returncode else "network_off"
-    assert run["solver_report"]["isolation"] == expected
+    assert run["solver_report"]["isolation"] == "network_off"
 
 
 def test_workers_only_claim_their_queues(register: Register, admin_engine: Engine) -> None:

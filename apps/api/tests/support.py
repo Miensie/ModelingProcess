@@ -47,17 +47,31 @@ def crash_without_result(*_args: object) -> None:
     os._exit(1)
 
 
-def network_probe(out: Connection) -> None:
+def network_probe(out: Connection, namespaces: bool) -> None:
     """Processus enfant : applique le bac à sable du worker puis tente une connexion TCP à la base
-    de test (joignable depuis le parent). Rend (isolement obtenu, connexion réussie)."""
+    de test (joignable depuis le parent). Rend (isolement obtenu, connexion réussie, nœuds
+    d'un petit maillage)."""
     import socket
 
+    from engine_fem.geometry import Geometry, MeshSettings, Rectangle, build_mesh
     from industria_api import worker
 
-    obtained = worker._isolate(1024)
+    if not namespaces:
+
+        def refused(flags: int) -> None:
+            raise PermissionError(1, "refusé par l'hébergeur")
+
+        os.unshare = refused
+    obtained = worker._isolate(2048, files_mb=64)
     try:
         socket.create_connection(("127.0.0.1", 5432), timeout=2).close()
         reached = True
     except OSError:
         reached = False
-    out.send((obtained, reached))
+    plate = Geometry(
+        dim=2,
+        shapes=[Rectangle(id="p", x=0, y=0, width=1, height=1)],
+        mesh=MeshSettings(size_max=0.5),
+    )
+    nodes = len(build_mesh(plate).points)
+    out.send((obtained, reached, nodes))
